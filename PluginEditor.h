@@ -1,0 +1,22 @@
+#pragma once
+
+#include "PluginProcessor.h"
+
+//==============================================================================
+class EnvironmentalInstrumentsAudioProcessorEditor final : public juce::AudioProcessorEditor
+{
+public:
+    explicit EnvironmentalInstrumentsAudioProcessorEditor (EnvironmentalInstrumentsAudioProcessor&);
+    ~EnvironmentalInstrumentsAudioProcessorEditor() override;
+
+    //==============================================================================
+    void paint (juce::Graphics&) override;
+    void resized() override;
+
+private:
+    // This reference is provided as a quick way for your editor to
+    // access the processor object that created it.
+    EnvironmentalInstrumentsAudioProcessor& processorRef;
+
+    JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (EnvironmentalInstrumentsAudioProcessorEditor)
+};
