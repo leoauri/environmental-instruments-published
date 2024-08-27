@@ -6,6 +6,16 @@ EnvironmentalInstrumentsAudioProcessorEditor::EnvironmentalInstrumentsAudioProce
     : AudioProcessorEditor (&p), processorRef (p)
 {
     juce::ignoreUnused (processorRef);
+
+    // Set properties of the TextEditor
+    logDisplay.setMultiLine(true);          // Allow multiple lines
+    logDisplay.setReadOnly(true);           // Make it read-only so users cannot edit the log
+    logDisplay.setScrollbarsShown(true);    // Show scrollbars if needed
+    logDisplay.setCaretVisible(false);      // Hide the caret since it's read-only
+    logDisplay.setPopupMenuEnabled(false);  // Disable the context menu
+
+    addAndMakeVisible(logDisplay);  // Add the TextEditor to the component hierarchy
+
     // Make sure that before the constructor has finished, you've set the
     // editor's size to whatever you need it to be.
     setSize (400, 300);
@@ -23,11 +33,17 @@ void EnvironmentalInstrumentsAudioProcessorEditor::paint (juce::Graphics& g)
 
     g.setColour (juce::Colours::white);
     g.setFont (15.0f);
-    g.drawFittedText ("Hello World!", getLocalBounds(), juce::Justification::centred, 1);
 }
 
 void EnvironmentalInstrumentsAudioProcessorEditor::resized()
 {
-    // This is generally where you'll want to lay out the positions of any
-    // subcomponents in your editor..
+    logDisplay.setBounds(10, 10, getWidth() - 20, getHeight() - 20);  // Adjust the size and position
+    logMessage("Test log message");
+}
+
+void EnvironmentalInstrumentsAudioProcessorEditor::logMessage(const juce::String& message)
+{
+    // Append the message to the TextEditor
+    logDisplay.moveCaretToEnd();
+    logDisplay.insertTextAtCaret(message + "\n");
 }
