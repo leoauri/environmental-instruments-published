@@ -1,5 +1,6 @@
 #include "PluginProcessor.h"
 #include "PluginEditor.h"
+#include "BinaryData.h"
 
 //==============================================================================
 EnvironmentalInstrumentsAudioProcessor::EnvironmentalInstrumentsAudioProcessor()
@@ -91,6 +92,15 @@ void EnvironmentalInstrumentsAudioProcessor::prepareToPlay (double sampleRate, i
     // Use this method as the place to do any pre-playback
     // initialisation that you need..
     juce::ignoreUnused (sampleRate, samplesPerBlock);
+
+    // Load model
+    if (backend->load(
+        BinaryData::cornellbird_causal_epoch373_0_99_ts, 
+        BinaryData::cornellbird_causal_epoch373_0_99_tsSize
+    ))
+        logMessage("Model load error.");
+    else
+        logMessage("Model loaded.");
 }
 
 void EnvironmentalInstrumentsAudioProcessor::releaseResources()
