@@ -38,7 +38,7 @@ void EnvironmentalInstrumentsAudioProcessorEditor::paint (juce::Graphics& g)
 void EnvironmentalInstrumentsAudioProcessorEditor::resized()
 {
     logDisplay.setBounds(10, 10, getWidth() - 20, getHeight() - 20);  // Adjust the size and position
-    logMessage("Test log message");
+    logMessage("Build " __DATE__ " " __TIME__ " " CMAKE_BUILD_TYPE);
 }
 
 void EnvironmentalInstrumentsAudioProcessorEditor::logMessage(const juce::String& message)
