@@ -1,6 +1,9 @@
 #pragma once
 
 #include <juce_audio_processors/juce_audio_processors.h>
+#include "backend.h"
+
+#include <memory>
 
 //==============================================================================
 class EnvironmentalInstrumentsAudioProcessor final : public juce::AudioProcessor
@@ -9,6 +12,8 @@ public:
     //==============================================================================
     EnvironmentalInstrumentsAudioProcessor();
     ~EnvironmentalInstrumentsAudioProcessor() override;
+
+    std::unique_ptr<Backend> backend;
 
     //==============================================================================
     void prepareToPlay (double sampleRate, int samplesPerBlock) override;

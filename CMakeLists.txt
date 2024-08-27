@@ -59,7 +59,7 @@ target_compile_definitions(EnvironmentalInstruments
 # static library. These source files can be of any kind (wav data, images, fonts, icons etc.).
 # Conversion to binary-data will happen when your target is built.
 
-# NOTE: probably add NN model(s) here
+# add NN model(s) directory
 # juce_add_binary_data(EnvironmentalInstrumentsData SOURCES ...)
 add_subdirectory(models)
 
@@ -88,3 +88,9 @@ target_link_libraries(EnvironmentalInstruments
         juce::juce_recommended_config_flags
         juce::juce_recommended_lto_flags
         juce::juce_recommended_warning_flags)
+
+# Add include directories for the backend library
+target_include_directories(EnvironmentalInstruments
+    PRIVATE
+        ${CMAKE_CURRENT_SOURCE_DIR}/nn_tilde/src/backend
+)

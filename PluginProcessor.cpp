@@ -12,6 +12,7 @@ EnvironmentalInstrumentsAudioProcessor::EnvironmentalInstrumentsAudioProcessor()
                      #endif
                        )
 {
+    backend = std::make_unique<Backend>();
 }
 
 EnvironmentalInstrumentsAudioProcessor::~EnvironmentalInstrumentsAudioProcessor()
