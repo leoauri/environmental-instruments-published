@@ -15,6 +15,9 @@ public:
 
     std::unique_ptr<Backend> backend;
 
+    using LogCallback = std::function<void(const juce::String&)>;
+    void setLogCallback(LogCallback callback);
+
     //==============================================================================
     void prepareToPlay (double sampleRate, int samplesPerBlock) override;
     void releaseResources() override;
@@ -48,6 +51,9 @@ public:
     void setStateInformation (const void* data, int sizeInBytes) override;
 
 private:
+    LogCallback logCallback;
+    void logMessage(const juce::String& message);
+
     //==============================================================================
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (EnvironmentalInstrumentsAudioProcessor)
 };

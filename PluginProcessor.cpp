@@ -181,6 +181,23 @@ void EnvironmentalInstrumentsAudioProcessor::setStateInformation (const void* da
     juce::ignoreUnused (data, sizeInBytes);
 }
 
+// editor sets a callback so log messages can be passed to it
+void EnvironmentalInstrumentsAudioProcessor::setLogCallback(LogCallback callback)
+{
+    logCallback = callback;
+}
+
+void EnvironmentalInstrumentsAudioProcessor::logMessage(const juce::String& message)
+{
+    if (logCallback)
+    {
+        juce::MessageManager::callAsync([this, message]()
+        {
+            logCallback(message);
+        });
+    }
+}
+
 //==============================================================================
 // This creates new instances of the plugin..
 juce::AudioProcessor* JUCE_CALLTYPE createPluginFilter()

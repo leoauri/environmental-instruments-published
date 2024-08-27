@@ -5,7 +5,10 @@
 EnvironmentalInstrumentsAudioProcessorEditor::EnvironmentalInstrumentsAudioProcessorEditor (EnvironmentalInstrumentsAudioProcessor& p)
     : AudioProcessorEditor (&p), processorRef (p)
 {
-    juce::ignoreUnused (processorRef);
+    // Set the log callback to append messages to the TextEditor
+    processorRef.setLogCallback([this](const juce::String& message) {
+        logMessage(message);
+    });
 
     // Set properties of the TextEditor
     logDisplay.setMultiLine(true);          // Allow multiple lines
