@@ -17,6 +17,10 @@ public:
 
     using LogCallback = std::function<void(const juce::String&)>;
     void setLogCallback(LogCallback callback);
+    void logMessage(const juce::String& message);
+
+    // Method to flush the message buffer
+    void flushLogBuffer();
 
     //==============================================================================
     void prepareToPlay (double sampleRate, int samplesPerBlock) override;
@@ -52,7 +56,8 @@ public:
 
 private:
     LogCallback logCallback;
-    void logMessage(const juce::String& message);
+    std::deque<juce::String> logBuffer;  // Buffer to store log messages
+    bool isEditorReady = false;  // Flag to check if the editor is ready
 
     //==============================================================================
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (EnvironmentalInstrumentsAudioProcessor)

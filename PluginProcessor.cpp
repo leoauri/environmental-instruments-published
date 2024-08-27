@@ -13,6 +13,7 @@ EnvironmentalInstrumentsAudioProcessor::EnvironmentalInstrumentsAudioProcessor()
                        )
 {
     backend = std::make_unique<Backend>();
+    logMessage("backend initialized...");
 }
 
 EnvironmentalInstrumentsAudioProcessor::~EnvironmentalInstrumentsAudioProcessor()
@@ -181,20 +182,39 @@ void EnvironmentalInstrumentsAudioProcessor::setStateInformation (const void* da
     juce::ignoreUnused (data, sizeInBytes);
 }
 
+void EnvironmentalInstrumentsAudioProcessor::flushLogBuffer()
+{
+    if (isEditorReady && logCallback)
+    {
+        while (!logBuffer.empty())
+        {
+            logMessage(logBuffer.front());
+            logBuffer.pop_front();
+        }
+    }
+}
+
 // editor sets a callback so log messages can be passed to it
 void EnvironmentalInstrumentsAudioProcessor::setLogCallback(LogCallback callback)
 {
     logCallback = callback;
+    isEditorReady = true;
+    flushLogBuffer();
 }
 
 void EnvironmentalInstrumentsAudioProcessor::logMessage(const juce::String& message)
 {
-    if (logCallback)
+    if (isEditorReady && logCallback)
     {
         juce::MessageManager::callAsync([this, message]()
         {
             logCallback(message);
         });
+    }
+    else
+    {
+        // Store the message in the buffer if the editor is not ready
+        logBuffer.push_back(message);
     }
 }
 
