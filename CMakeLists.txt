@@ -38,7 +38,9 @@ juce_add_plugin(EnvironmentalInstruments
 target_sources(EnvironmentalInstruments
     PRIVATE
         PluginEditor.cpp
-        PluginProcessor.cpp)
+        PluginProcessor.cpp
+        MovementIn.cpp
+)
 
 target_compile_definitions(EnvironmentalInstruments
     PUBLIC
@@ -70,6 +72,7 @@ if (MSVC)
                      POST_BUILD
                      COMMAND ${CMAKE_COMMAND} -E copy_if_different
                      ${TORCH_DLLS}
+                    #  FIXME: this probably needs to be set to something for windows build
                      $<TARGET_FILE_DIR:example-app>)
 endif (MSVC)
 
@@ -80,6 +83,8 @@ target_include_directories(EnvironmentalInstruments
         ${CMAKE_SOURCE_DIR}/nn_tilde/src/backend
 )
 
+target_include_directories(EnvironmentalInstruments PRIVATE ${CMAKE_SOURCE_DIR}/JoyConBridge/src/JoyConBridge)
+
 target_link_libraries(EnvironmentalInstruments
     PRIVATE
         EnvironmentalInstrumentsData 
@@ -89,6 +94,5 @@ target_link_libraries(EnvironmentalInstruments
     PUBLIC
         juce::juce_recommended_config_flags
         juce::juce_recommended_lto_flags
-        juce::juce_recommended_warning_flags)
-
-# target_include_directories(EnvironmentalInstruments PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/JoyConBridge/src/JoyConBridge)
+        juce::juce_recommended_warning_flags
+)

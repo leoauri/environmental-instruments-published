@@ -11,10 +11,13 @@ EnvironmentalInstrumentsAudioProcessor::EnvironmentalInstrumentsAudioProcessor()
 {
     backend = std::make_unique<Backend>();
     logMessage("backend initialized...");
+
+    movementIn.startPolling();
 }
 
 EnvironmentalInstrumentsAudioProcessor::~EnvironmentalInstrumentsAudioProcessor()
 {
+    movementIn.stopPolling();
 }
 
 //==============================================================================

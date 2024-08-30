@@ -4,3 +4,6 @@
 [submodule "nn_tilde"]
 	path = nn_tilde
 	url = https://github.com/acids-ircam/nn_tilde.git
+[submodule "JoyConBridge"]
+	path = JoyConBridge
+	url = https://github.com/SilverTuxedo/JoyConBridge.git
