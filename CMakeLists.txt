@@ -9,6 +9,7 @@ cmake_minimum_required(VERSION 3.22)
 # `project()` command. `project()` sets up some helpful variables that describe source/binary
 # directories, and the current project version. This is a standard CMake command.
 project(ENVIRONMENTAL_INSTRUMENTS VERSION 0.0.1)
+
 add_subdirectory(JUCE)                    # If you've put JUCE in a subdirectory called JUCE
 juce_add_plugin(EnvironmentalInstruments
     # VERSION ...                               # Set this if the plugin version is different to the project version
@@ -32,13 +33,7 @@ juce_add_plugin(EnvironmentalInstruments
 # this header will be automatically added to the target. The main function of the JuceHeader is to
 # include all your JUCE module headers; if you're happy to include module headers directly, you
 # probably don't need to call this.
-
 # juce_generate_juce_header(AudioPluginExample)
-
-# `target_sources` adds source files to a target. We pass the target that needs the sources as the
-# first argument, then a visibility parameter for the sources which should normally be PRIVATE.
-# Finally, we supply a list of source files that will be built into the target. This is a standard
-# CMake command.
 
 target_sources(EnvironmentalInstruments
     PRIVATE
@@ -52,31 +47,31 @@ target_compile_definitions(EnvironmentalInstruments
         JUCE_USE_CURL=0     # If you remove this, add `NEEDS_CURL TRUE` to the `juce_add_plugin` call
         JUCE_VST3_CAN_REPLACE_VST2=0)
 
+# Make CMAKE_BUILD_TYPE known to code
 target_compile_definitions(EnvironmentalInstruments
     PRIVATE
         CMAKE_BUILD_TYPE=\"${CMAKE_BUILD_TYPE}\"
 )
 
-# If your target needs extra binary assets, you can add them here. The first argument is the name of
-# a new static library target that will include all the binary resources. There is an optional
-# `NAMESPACE` argument that can specify the namespace of the generated binary data class. Finally,
-# the SOURCES argument should be followed by a list of source files that should be built into the
-# static library. These source files can be of any kind (wav data, images, fonts, icons etc.).
-# Conversion to binary-data will happen when your target is built.
-
 # add NN model(s) directory
 # juce_add_binary_data(EnvironmentalInstrumentsData SOURCES ...)
 add_subdirectory(models)
 
-set(LIBTORCH_CMAKE "${CMAKE_SOURCE_DIR}/libtorch/share/cmake/Torch")
-message(STATUS "LIBTORCH_CMAKE: ${LIBTORCH_CMAKE}")
-if(CMAKE_PREFIX_PATH)
-    list(APPEND CMAKE_PREFIX_PATH "${LIBTORCH_CMAKE}")
-else()
-    set(CMAKE_PREFIX_PATH "${LIBTORCH_CMAKE}" CACHE PATH "Path to libtorch")
-endif()
-message(STATUS "CMAKE_PREFIX_PATH: ${CMAKE_PREFIX_PATH}")
-add_subdirectory(nn_tilde/src/backend)
+# Include pytorch
+set(CMAKE_PREFIX_PATH "${CMAKE_SOURCE_DIR}/libtorch")
+find_package(Torch REQUIRED)
+set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} ${TORCH_CXX_FLAGS}")
+# The following code block is suggested to be used on Windows.
+# According to https://github.com/pytorch/pytorch/issues/25457,
+# the DLLs need to be copied to avoid memory errors.
+if (MSVC)
+  file(GLOB TORCH_DLLS "${TORCH_INSTALL_PREFIX}/lib/*.dll")
+  add_custom_command(TARGET EnvironmentalInstruments
+                     POST_BUILD
+                     COMMAND ${CMAKE_COMMAND} -E copy_if_different
+                     ${TORCH_DLLS}
+                     $<TARGET_FILE_DIR:example-app>)
+endif (MSVC)
 
 # `target_link_libraries` links libraries and JUCE modules to other libraries or executables. Here,
 # we're linking our executable target to the `juce::juce_audio_utils` module. Inter-module
@@ -89,6 +84,7 @@ target_link_libraries(EnvironmentalInstruments
         EnvironmentalInstrumentsData 
         backend
         juce::juce_audio_utils
+        "${TORCH_LIBRARIES}"
     PUBLIC
         juce::juce_recommended_config_flags
         juce::juce_recommended_lto_flags
