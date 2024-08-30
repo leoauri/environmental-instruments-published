@@ -73,25 +73,22 @@ if (MSVC)
                      $<TARGET_FILE_DIR:example-app>)
 endif (MSVC)
 
-# `target_link_libraries` links libraries and JUCE modules to other libraries or executables. Here,
-# we're linking our executable target to the `juce::juce_audio_utils` module. Inter-module
-# dependencies are resolved automatically, so `juce_core`, `juce_events` and so on will also be
-# linked automatically. If we'd generated a binary data target above, we would need to link to it
-# here too. This is a standard CMake command.
+# Add include directories for the backend library
+add_subdirectory(${CMAKE_SOURCE_DIR}/nn_tilde/src/backend)
+target_include_directories(EnvironmentalInstruments
+    PRIVATE
+        ${CMAKE_SOURCE_DIR}/nn_tilde/src/backend
+)
 
 target_link_libraries(EnvironmentalInstruments
     PRIVATE
         EnvironmentalInstrumentsData 
+        "${TORCH_LIBRARIES}"
         backend
         juce::juce_audio_utils
-        "${TORCH_LIBRARIES}"
     PUBLIC
         juce::juce_recommended_config_flags
         juce::juce_recommended_lto_flags
         juce::juce_recommended_warning_flags)
 
-# Add include directories for the backend library
-target_include_directories(EnvironmentalInstruments
-    PRIVATE
-        ${CMAKE_CURRENT_SOURCE_DIR}/nn_tilde/src/backend
-)
+# target_include_directories(EnvironmentalInstruments PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/JoyConBridge/src/JoyConBridge)
