@@ -5,10 +5,8 @@
 //==============================================================================
 EnvironmentalInstrumentsAudioProcessor::EnvironmentalInstrumentsAudioProcessor()
      : AudioProcessor (BusesProperties()
-                     #if ! JucePlugin_IsMidiEffect
-                       .withInput  ("Input",  juce::AudioChannelSet::mono(), true)
+                    //    .withInput  ("Input",  juce::AudioChannelSet::mono(), true)
                        .withOutput ("Output", juce::AudioChannelSet::mono(), true)
-                     #endif
                        )
 {
     backend = std::make_unique<Backend>();
@@ -100,7 +98,7 @@ void EnvironmentalInstrumentsAudioProcessor::prepareToPlay (double sampleRate, i
     else
         logMessage("Model loaded.");
 
-    backend->prepare(getTotalNumOutputChannels(), "forward");
+    backend->prepare(getTotalNumOutputChannels(), "decode");
 }
 
 void EnvironmentalInstrumentsAudioProcessor::releaseResources()
@@ -111,10 +109,6 @@ void EnvironmentalInstrumentsAudioProcessor::releaseResources()
 
 bool EnvironmentalInstrumentsAudioProcessor::isBusesLayoutSupported (const BusesLayout& layouts) const
 {
-  #if JucePlugin_IsMidiEffect
-    juce::ignoreUnused (layouts);
-    return true;
-  #else
     // This is the place where you check if the layout is supported.
     // In this template code we only support mono or stereo.
     // Some plugin hosts, such as certain GarageBand versions, will only
@@ -123,44 +117,36 @@ bool EnvironmentalInstrumentsAudioProcessor::isBusesLayoutSupported (const Buses
      && layouts.getMainOutputChannelSet() != juce::AudioChannelSet::stereo())
         return false;
 
-    // This checks if the input layout matches the output layout
-   #if ! JucePlugin_IsSynth
-    if (layouts.getMainOutputChannelSet() != layouts.getMainInputChannelSet())
-        return false;
-   #endif
-
     return true;
-  #endif
 }
 
-void EnvironmentalInstrumentsAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer,
+void EnvironmentalInstrumentsAudioProcessor::processBlock (juce::AudioBuffer<float>& outBuffer,
                                               juce::MidiBuffer& midiMessages)
 {
     juce::ignoreUnused (midiMessages);
-
     juce::ScopedNoDenormals noDenormals;
-    auto n_inputChannels  = getTotalNumInputChannels();
-    // make sure there are input channels to process
-    if (n_inputChannels < 1) return;
-    
-    auto n_outputChannels = getTotalNumOutputChannels();
-    int n_samples = buffer.getNumSamples();
 
-    // clear any output channels that didn't contain input data
-    for (auto i = n_inputChannels; i < n_outputChannels; ++i)
-        buffer.clear (i, 0, buffer.getNumSamples());
+    int n_samples = outBuffer.getNumSamples();
+    // Construct dummy buffer of 16 channels, where the movement data would go
+    juce::AudioBuffer<float> moveData(16, n_samples);
+    moveData.clear();
 
-    std::vector<float*> inBuffers;
-    std::vector<float*> outBuffers;
+    std::vector<float*> inBuffersPts;
+    std::vector<float*> outBuffersPts;
 
-    // Fill inBuffers and outBuffers with pointers to the buffer's data
-    for (int channel = 0; channel < n_inputChannels; ++channel)
+    // Fill inBuffersPts with pointers to the buffer's data
+    for (int channel = 0; channel < moveData.getNumChannels(); ++channel)
     {
-        inBuffers.push_back(const_cast<float*>(buffer.getReadPointer(channel)));
-        outBuffers.push_back(buffer.getWritePointer(channel));
+        inBuffersPts.push_back(const_cast<float*>(moveData.getReadPointer(channel)));
     }
 
-    backend->perform(inBuffers, outBuffers, n_samples, "forward", 1);
+    // Fill outBuffersPts with pointers to the buffer's data
+    for (int channel = 0; channel < outBuffer.getNumChannels(); ++channel)
+    {
+        outBuffersPts.push_back(outBuffer.getWritePointer(channel));
+    }
+
+    backend->perform(inBuffersPts, outBuffersPts, n_samples, "decode", 1);
 }
 
 //==============================================================================
