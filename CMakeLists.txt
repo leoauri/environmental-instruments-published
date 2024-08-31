@@ -83,6 +83,7 @@ target_include_directories(EnvironmentalInstruments
         ${CMAKE_SOURCE_DIR}/nn_tilde/src/backend
 )
 
+add_subdirectory(JoyConBridge/src/JoyConBridge)
 target_include_directories(EnvironmentalInstruments PRIVATE ${CMAKE_SOURCE_DIR}/JoyConBridge/src/JoyConBridge)
 
 target_link_libraries(EnvironmentalInstruments
@@ -91,6 +92,7 @@ target_link_libraries(EnvironmentalInstruments
         "${TORCH_LIBRARIES}"
         backend
         juce::juce_audio_utils
+        JoyConBridge
     PUBLIC
         juce::juce_recommended_config_flags
         juce::juce_recommended_lto_flags
