@@ -2,9 +2,10 @@
 
 #include <juce_audio_processors/juce_audio_processors.h>
 #include "backend.h"
-#include "MovementIn.h"
 
 #include <memory>
+
+class MovementIn;
 
 //==============================================================================
 class EnvironmentalInstrumentsAudioProcessor final : public juce::AudioProcessor
@@ -59,7 +60,7 @@ private:
     LogCallback logCallback;
     std::deque<juce::String> logBuffer;  // Buffer to store log messages
     bool isEditorReady = false;  // Flag to check if the editor is ready
-    MovementIn movementIn;
+    std::unique_ptr<MovementIn> movementIn;
 
     //==============================================================================
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (EnvironmentalInstrumentsAudioProcessor)

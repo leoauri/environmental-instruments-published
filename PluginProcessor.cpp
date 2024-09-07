@@ -1,23 +1,25 @@
 #include "PluginProcessor.h"
 #include "PluginEditor.h"
+#include "MovementIn.h"
 #include "BinaryData.h"
 
 //==============================================================================
 EnvironmentalInstrumentsAudioProcessor::EnvironmentalInstrumentsAudioProcessor()
-     : AudioProcessor (BusesProperties()
+    : AudioProcessor (BusesProperties()
                     //    .withInput  ("Input",  juce::AudioChannelSet::mono(), true)
                        .withOutput ("Output", juce::AudioChannelSet::mono(), true)
-                       )
+                       ),
+    movementIn(std::make_unique<MovementIn>(*this))
 {
     backend = std::make_unique<Backend>();
     logMessage("backend initialized...");
 
-    movementIn.startPolling();
+    movementIn->startPolling();
 }
 
 EnvironmentalInstrumentsAudioProcessor::~EnvironmentalInstrumentsAudioProcessor()
 {
-    movementIn.stopPolling();
+    movementIn->stopPolling();
 }
 
 //==============================================================================

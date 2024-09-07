@@ -1,5 +1,8 @@
 #pragma once
 
+// Forward declare EnvironmentalInstrumentsAudioProcessor
+class EnvironmentalInstrumentsAudioProcessor;
+
 #include "JoyConBridge/src/JoyConBridge/JoyCon.h"
 using JoyCon = joy_con_bridge::JoyCon;
 
@@ -10,7 +13,7 @@ using JoyCon = joy_con_bridge::JoyCon;
 
 class MovementIn {
 public:
-    MovementIn();
+    MovementIn(EnvironmentalInstrumentsAudioProcessor&);
     ~MovementIn();
 
     void startPolling();
@@ -22,6 +25,7 @@ private:
     std::unique_ptr<JoyCon> leftJoyCon;
     std::unique_ptr<JoyCon> rightJoyCon;
 
+    EnvironmentalInstrumentsAudioProcessor& processorRef;
     void logMessage(const juce::String& message);
 
     std::thread pollingThread;

@@ -4,7 +4,8 @@
 
 namespace connect = joy_con_bridge::connect;
 
-MovementIn::MovementIn() {}
+MovementIn::MovementIn(EnvironmentalInstrumentsAudioProcessor& processor)
+    : processorRef(processor) {}
 
 MovementIn::~MovementIn() {
     stopPolling();
@@ -56,5 +57,6 @@ void MovementIn::connectJoyCon() {
 
 void MovementIn::logMessage(const juce::String& message) {
     juce::ScopedLock lock(logLock);
-    // TODO: Use the audio processor's logging mechanism or pass this to the UI
+    // Use the audio processor's logging mechanism
+    processorRef.logMessage(message);
 }
