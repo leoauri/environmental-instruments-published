@@ -219,6 +219,14 @@ void EnvironmentalInstrumentsAudioProcessor::logMessage(const juce::String& mess
     }
 }
 
+void EnvironmentalInstrumentsAudioProcessor::setLeftJoyConStatusCallback(std::function<void(bool)> callback) {
+    updateLeftJoyConStatus = callback;
+}
+
+void EnvironmentalInstrumentsAudioProcessor::setRightJoyConStatusCallback(std::function<void(bool)> callback) {
+    updateRightJoyConStatus = callback;
+}
+
 //==============================================================================
 // This creates new instances of the plugin..
 juce::AudioProcessor* JUCE_CALLTYPE createPluginFilter()

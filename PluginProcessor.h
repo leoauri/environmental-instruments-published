@@ -24,6 +24,11 @@ public:
     // Method to flush the message buffer
     void flushLogBuffer();
 
+    void setLeftJoyConStatusCallback(std::function<void(bool)> callback);
+    void setRightJoyConStatusCallback(std::function<void(bool)> callback);
+    std::function<void(bool)> updateLeftJoyConStatus;
+    std::function<void(bool)> updateRightJoyConStatus;
+
     //==============================================================================
     void prepareToPlay (double sampleRate, int samplesPerBlock) override;
     void releaseResources() override;
