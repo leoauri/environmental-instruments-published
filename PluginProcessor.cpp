@@ -11,6 +11,8 @@ EnvironmentalInstrumentsAudioProcessor::EnvironmentalInstrumentsAudioProcessor()
                        ),
     movementIn(std::make_unique<MovementIn>(*this))
 {
+    // tell OpenMP (libtorch) threads to not spin CPU when doing nothing
+    setenv("OMP_WAIT_POLICY", "PASSIVE", 1);
     backend = std::make_unique<Backend>();
     logMessage("backend initialized...");
 
