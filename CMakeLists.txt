@@ -59,10 +59,22 @@ target_compile_definitions(EnvironmentalInstruments
 # juce_add_binary_data(EnvironmentalInstrumentsData SOURCES ...)
 add_subdirectory(models)
 
+set(CMAKE_POSITION_INDEPENDENT_CODE ON)
+
+if (APPLE)
+    set(CMAKE_CXX_FLAGS "-faligned-allocation")
+    if (CMAKE_OSX_ARCHITECTURES STREQUAL "")
+        set(CMAKE_OSX_ARCHITECTURES ${CMAKE_HOST_SYSTEM_PROCESSOR})
+    endif()
+    message("CMAKE_OSX_ARCHITECTURES: ${CMAKE_OSX_ARCHITECTURES}")
+endif()
+
 # Include pytorch
 set(CMAKE_PREFIX_PATH "${CMAKE_SOURCE_DIR}/libtorch")
 find_package(Torch REQUIRED)
 set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} ${TORCH_CXX_FLAGS}")
+message("CMAKE_CXX_FLAGS: ${CMAKE_CXX_FLAGS}")
+
 # The following code block is suggested to be used on Windows.
 # According to https://github.com/pytorch/pytorch/issues/25457,
 # the DLLs need to be copied to avoid memory errors.
