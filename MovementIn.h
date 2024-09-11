@@ -4,6 +4,7 @@
 class EnvironmentalInstrumentsAudioProcessor;
 
 #include "JoyConBridge/src/JoyConBridge/JoyCon.h"
+#include "JoyConBridge/src/JoyConBridge/protocol.h"
 using JoyCon = joy_con_bridge::JoyCon;
 
 #include <memory>
@@ -20,7 +21,6 @@ public:
     void stopPolling();
 
 private:
-    void pollForJoyCons();
     void connectJoyCon();
     std::unique_ptr<JoyCon> leftJoyCon;
     std::unique_ptr<JoyCon> rightJoyCon;
@@ -28,7 +28,16 @@ private:
     EnvironmentalInstrumentsAudioProcessor& processorRef;
     void logMessage(const juce::String& message);
 
-    std::thread pollingThread;
+    std::thread connectionThread;  // For JoyCon connection handling
+    std::thread dataPollingThread; // For movement data polling
+
+    void pollForJoyCons();  // Handle JoyCon connection
+    void pollForMovementData();  // Handle real-time JoyCon data polling
+
+    joy_con_bridge::protocol::SensorData leftJoyConData = {};
+    joy_con_bridge::protocol::SensorData rightJoyConData = {};
+    std::mutex dataMutex;
+
     std::atomic<bool> shouldStop{ false };
     juce::CriticalSection logLock;
 };

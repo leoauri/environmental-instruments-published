@@ -13,13 +13,16 @@ MovementIn::~MovementIn() {
 
 void MovementIn::startPolling() {
     shouldStop = false;
-    pollingThread = std::thread([this] { pollForJoyCons(); });
+    connectionThread = std::thread([this] { pollForJoyCons(); });
+    dataPollingThread = std::thread([this] { pollForMovementData(); });
 }
 
 void MovementIn::stopPolling() {
     shouldStop = true;
-    if (pollingThread.joinable())
-        pollingThread.join();
+    if (connectionThread.joinable())
+        connectionThread.join();
+    if (dataPollingThread.joinable())
+        dataPollingThread.join();
 }
 
 void MovementIn::pollForJoyCons() {
@@ -56,6 +59,32 @@ void MovementIn::connectJoyCon() {
             if (processorRef.updateRightJoyConStatus)
                 processorRef.updateRightJoyConStatus(false);  // Right JoyCon failed to connect
         }
+    }
+}
+
+void MovementIn::pollForMovementData() {
+    while (!shouldStop) {
+        if (leftJoyCon) {
+            // Tell JoyCon to poll
+            leftJoyCon->poll();
+            // Lock and update data
+            std::lock_guard<std::mutex> lock(dataMutex);
+            leftJoyConData = leftJoyCon->getRawSensorData();
+        } 
+        if (rightJoyCon) {
+            // Tell JoyCon to poll
+            rightJoyCon->poll();
+            // Lock and update data
+            std::lock_guard<std::mutex> lock(dataMutex);
+            rightJoyConData = rightJoyCon->getRawSensorData();
+        }
+
+        juce::MessageManager::callAsync([this]() {
+            // processorRef.showMovementData(leftJoyConData, rightJoyConData);
+        });
+
+        // TODO: test for timing instead of sleeping?
+        std::this_thread::sleep_for(std::chrono::milliseconds(15));
     }
 }
 
