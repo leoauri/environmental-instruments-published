@@ -6,4 +6,4 @@
 	url = https://github.com/acids-ircam/nn_tilde.git
 [submodule "JoyConBridge"]
 	path = JoyConBridge
-	url = https://github.com/SilverTuxedo/JoyConBridge.git
+	url = https://github.com/leoauri/JoyConBridge.git
