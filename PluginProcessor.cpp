@@ -217,6 +217,13 @@ void EnvironmentalInstrumentsAudioProcessor::updateRightJoyConStatus(const bool 
     if (pluginEditor) pluginEditor->applyState();
 }
 
+void EnvironmentalInstrumentsAudioProcessor::showMovementData(const SensorData leftJoyConData, const SensorData rightJoyConData)
+{
+    uiState.lMovement = leftJoyConData;
+    uiState.rMovement = rightJoyConData;
+    if (pluginEditor) pluginEditor->applyState();
+}
+
 //==============================================================================
 // This creates new instances of the plugin..
 juce::AudioProcessor* JUCE_CALLTYPE createPluginFilter()

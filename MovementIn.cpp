@@ -76,7 +76,7 @@ void MovementIn::pollForMovementData() {
         }
 
         juce::MessageManager::callAsync([this]() {
-            // processorRef.showMovementData(leftJoyConData, rightJoyConData);
+            processorRef.showMovementData(leftJoyConData, rightJoyConData);
         });
 
         // TODO: test for timing instead of sleeping?

@@ -2,6 +2,8 @@
 
 #include <juce_audio_processors/juce_audio_processors.h>
 #include "backend.h"
+#include "JoyConBridge/src/JoyConBridge/protocol.h"
+using SensorData = joy_con_bridge::protocol::SensorData;
 
 #include <memory>
 
@@ -24,6 +26,7 @@ public:
     void logMessage(const juce::String& message);
     void updateLeftJoyConStatus(const bool connected);
     void updateRightJoyConStatus(const bool connected);
+    void showMovementData(const SensorData leftJoyConData, const SensorData rightJoyConData);
 
     //==============================================================================
     void prepareToPlay (double sampleRate, int samplesPerBlock) override;
@@ -60,6 +63,8 @@ public:
     struct UIState {
         bool lConnected = false;
         bool rConnected = false;
+        SensorData lMovement;
+        SensorData rMovement;
         juce::String logText;
     };
     UIState uiState;
