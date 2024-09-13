@@ -43,22 +43,26 @@ void EnvironmentalInstrumentsAudioProcessorEditor::applyState()
 
     uiUpdatePending = true;  // Mark that an update is scheduled
 
-    // Do all this in async call to make thread deferential
-    juce::MessageManager::callAsync([this]() {
-        // Set L and R connection indicators' colours
-        leftJCIndicator.setColour(
-            juce::Label::backgroundColourId, 
-            processorRef.uiState.lConnected ? juce::Colours::green : juce::Colours::red
-        );
-        rightJCIndicator.setColour(
-            juce::Label::backgroundColourId, 
-            processorRef.uiState.rConnected ? juce::Colours::green : juce::Colours::red
-        );
-        // Set log display text
-        // Since setText calls repaint at the end, do this last
-        logDisplay.setText(processorRef.uiState.logText);
+    SafePointer<EnvironmentalInstrumentsAudioProcessorEditor> safeThis(this);
 
-        uiUpdatePending = false;
+    // Do all this in async call to make thread deferential
+    juce::MessageManager::callAsync([safeThis]() {
+        if (safeThis != nullptr)  // Check if the editor still exists
+        {
+            // Set L and R connection indicators' colours
+            safeThis->leftJCIndicator.setColour(
+                juce::Label::backgroundColourId, 
+                safeThis->processorRef.uiState.lConnected ? juce::Colours::green : juce::Colours::red
+            );
+            safeThis->rightJCIndicator.setColour(
+                juce::Label::backgroundColourId, 
+                safeThis->processorRef.uiState.rConnected ? juce::Colours::green : juce::Colours::red
+            );
+            // Set log display text
+            safeThis->logDisplay.setText(safeThis->processorRef.uiState.logText);
+
+            safeThis->uiUpdatePending = false;
+        }
     });
 }
 
