@@ -6,6 +6,7 @@
 #include <memory>
 
 class MovementIn;
+class EnvironmentalInstrumentsAudioProcessorEditor;
 
 //==============================================================================
 class EnvironmentalInstrumentsAudioProcessor final : public juce::AudioProcessor
@@ -17,17 +18,12 @@ public:
 
     std::unique_ptr<Backend> backend;
 
-    using LogCallback = std::function<void(const juce::String&)>;
-    void setLogCallback(LogCallback callback);
+    void setEditor(EnvironmentalInstrumentsAudioProcessorEditor* editor);
+    void destroyEditor();
+
     void logMessage(const juce::String& message);
-
-    // Method to flush the message buffer
-    void flushLogBuffer();
-
-    void setLeftJoyConStatusCallback(std::function<void(bool)> callback);
-    void setRightJoyConStatusCallback(std::function<void(bool)> callback);
-    std::function<void(bool)> updateLeftJoyConStatus;
-    std::function<void(bool)> updateRightJoyConStatus;
+    void updateLeftJoyConStatus(const bool connected);
+    void updateRightJoyConStatus(const bool connected);
 
     //==============================================================================
     void prepareToPlay (double sampleRate, int samplesPerBlock) override;
@@ -61,11 +57,16 @@ public:
     void getStateInformation (juce::MemoryBlock& destData) override;
     void setStateInformation (const void* data, int sizeInBytes) override;
 
+    struct UIState {
+        bool lConnected = false;
+        bool rConnected = false;
+        juce::String logText;
+    };
+    UIState uiState;
+
 private:
-    LogCallback logCallback;
-    std::deque<juce::String> logBuffer;  // Buffer to store log messages
-    bool isEditorReady = false;  // Flag to check if the editor is ready
     std::unique_ptr<MovementIn> movementIn;
+    EnvironmentalInstrumentsAudioProcessorEditor* pluginEditor;
 
     //==============================================================================
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (EnvironmentalInstrumentsAudioProcessor)

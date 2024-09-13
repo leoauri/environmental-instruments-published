@@ -10,10 +10,9 @@ public:
     ~EnvironmentalInstrumentsAudioProcessorEditor() override;
 
     //==============================================================================
+    void applyState();
     void paint (juce::Graphics&) override;
     void resized() override;
-    
-    void logMessage(const juce::String& message);
 
 private:
     // This reference is provided as a quick way for your editor to

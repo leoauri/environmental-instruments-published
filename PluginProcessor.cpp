@@ -11,6 +11,9 @@ EnvironmentalInstrumentsAudioProcessor::EnvironmentalInstrumentsAudioProcessor()
                        ),
     movementIn(std::make_unique<MovementIn>(*this))
 {
+    // Show build info to make sure we actually built
+    logMessage("Build " __DATE__ " " __TIME__ " " CMAKE_BUILD_TYPE);
+
     // tell OpenMP (libtorch) threads to not spin CPU when doing nothing
     setenv("OMP_WAIT_POLICY", "PASSIVE", 1);
     backend = std::make_unique<Backend>();
@@ -183,48 +186,34 @@ void EnvironmentalInstrumentsAudioProcessor::setStateInformation (const void* da
     juce::ignoreUnused (data, sizeInBytes);
 }
 
-void EnvironmentalInstrumentsAudioProcessor::flushLogBuffer()
+void EnvironmentalInstrumentsAudioProcessor::setEditor(EnvironmentalInstrumentsAudioProcessorEditor *editor)
 {
-    if (isEditorReady && logCallback)
-    {
-        while (!logBuffer.empty())
-        {
-            logMessage(logBuffer.front());
-            logBuffer.pop_front();
-        }
-    }
+    pluginEditor = editor;
 }
 
-// editor sets a callback so log messages can be passed to it
-void EnvironmentalInstrumentsAudioProcessor::setLogCallback(LogCallback callback)
+void EnvironmentalInstrumentsAudioProcessor::destroyEditor()
 {
-    logCallback = callback;
-    isEditorReady = true;
-    flushLogBuffer();
+    pluginEditor = nullptr;
 }
 
-void EnvironmentalInstrumentsAudioProcessor::logMessage(const juce::String& message)
+void EnvironmentalInstrumentsAudioProcessor::logMessage(const juce::String &message)
 {
-    if (isEditorReady && logCallback)
-    {
-        juce::MessageManager::callAsync([this, message]()
-        {
-            logCallback(message);
-        });
-    }
-    else
-    {
-        // Store the message in the buffer if the editor is not ready
-        logBuffer.push_back(message);
-    }
+    // append message to UI log text
+    uiState.logText += message + "\n";
+    // if there is an editor, tell it to applyState
+    if (pluginEditor) pluginEditor->applyState();
 }
 
-void EnvironmentalInstrumentsAudioProcessor::setLeftJoyConStatusCallback(std::function<void(bool)> callback) {
-    updateLeftJoyConStatus = callback;
+void EnvironmentalInstrumentsAudioProcessor::updateLeftJoyConStatus(const bool connected)
+{
+    uiState.lConnected = connected;
+    if (pluginEditor) pluginEditor->applyState();
 }
 
-void EnvironmentalInstrumentsAudioProcessor::setRightJoyConStatusCallback(std::function<void(bool)> callback) {
-    updateRightJoyConStatus = callback;
+void EnvironmentalInstrumentsAudioProcessor::updateRightJoyConStatus(const bool connected)
+{
+    uiState.rConnected = connected;
+    if (pluginEditor) pluginEditor->applyState();
 }
 
 //==============================================================================

@@ -5,25 +5,6 @@
 EnvironmentalInstrumentsAudioProcessorEditor::EnvironmentalInstrumentsAudioProcessorEditor (EnvironmentalInstrumentsAudioProcessor& p)
     : AudioProcessorEditor (&p), processorRef (p)
 {
-    // Set the log callback to append messages to the TextEditor
-    processorRef.setLogCallback([this](const juce::String& message) {
-        logMessage(message);
-    });
-
-    processorRef.setLeftJoyConStatusCallback([this](bool isConnected) {
-        juce::MessageManager::callAsync([this, isConnected]() {
-            leftJCIndicator.setColour(juce::Label::backgroundColourId, isConnected ? juce::Colours::green : juce::Colours::red);
-            repaint();
-        });
-    });
-
-    processorRef.setRightJoyConStatusCallback([this](bool isConnected) {
-        juce::MessageManager::callAsync([this, isConnected]() {
-            rightJCIndicator.setColour(juce::Label::backgroundColourId, isConnected ? juce::Colours::green : juce::Colours::red);
-            repaint();
-        });
-    });
-
     // Set properties of the TextEditor
     logDisplay.setMultiLine(true);          // Allow multiple lines
     logDisplay.setReadOnly(true);           // Make it read-only so users cannot edit the log
@@ -46,10 +27,33 @@ EnvironmentalInstrumentsAudioProcessorEditor::EnvironmentalInstrumentsAudioProce
     // Make sure that before the constructor has finished, you've set the
     // editor's size to whatever you need it to be.
     setSize (400, 300);
+
+    // Tell the Processor that I exist
+    processorRef.setEditor(this);
 }
 
 EnvironmentalInstrumentsAudioProcessorEditor::~EnvironmentalInstrumentsAudioProcessorEditor()
 {
+    processorRef.destroyEditor();
+}
+
+void EnvironmentalInstrumentsAudioProcessorEditor::applyState()
+{
+    // Do all this in async call to make thread deferential
+    juce::MessageManager::callAsync([this]() {
+        // Set L and R connection indicators' colours
+        leftJCIndicator.setColour(
+            juce::Label::backgroundColourId, 
+            processorRef.uiState.lConnected ? juce::Colours::green : juce::Colours::red
+        );
+        rightJCIndicator.setColour(
+            juce::Label::backgroundColourId, 
+            processorRef.uiState.rConnected ? juce::Colours::green : juce::Colours::red
+        );
+        // Set log display text
+        // Since setText calls repaint at the end, do this last
+        logDisplay.setText(processorRef.uiState.logText);
+    });
 }
 
 //==============================================================================
@@ -60,6 +64,8 @@ void EnvironmentalInstrumentsAudioProcessorEditor::paint (juce::Graphics& g)
 
     g.setColour (juce::Colours::white);
     g.setFont (15.0f);
+
+    applyState();
 }
 
 void EnvironmentalInstrumentsAudioProcessorEditor::resized()
@@ -67,13 +73,4 @@ void EnvironmentalInstrumentsAudioProcessorEditor::resized()
     logDisplay.setBounds(10, 40, getWidth() - 20, getHeight() - 50);
     leftJCIndicator.setBounds(10, 10, 20, 20);
     rightJCIndicator.setBounds(40, 10, 20, 20);
-
-    logMessage("Build " __DATE__ " " __TIME__ " " CMAKE_BUILD_TYPE);
-}
-
-void EnvironmentalInstrumentsAudioProcessorEditor::logMessage(const juce::String& message)
-{
-    // Append the message to the TextEditor
-    logDisplay.moveCaretToEnd();
-    logDisplay.insertTextAtCaret(message + "\n");
 }

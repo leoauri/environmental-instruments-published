@@ -39,12 +39,10 @@ void MovementIn::connectJoyCon() {
     if (!leftJoyCon) {
         try {
             leftJoyCon = std::make_unique<JoyCon>(connect::getLeftJoyCon());
-            if (processorRef.updateLeftJoyConStatus)
-                processorRef.updateLeftJoyConStatus(true);  // Left JoyCon connected
+            processorRef.updateLeftJoyConStatus(true);  // Left JoyCon connected
         } catch (const std::exception& e) {
             leftJoyCon.reset();
-            if (processorRef.updateLeftJoyConStatus)
-                processorRef.updateLeftJoyConStatus(false);  // Left JoyCon failed to connect
+            processorRef.updateLeftJoyConStatus(false);  // Left JoyCon failed to connect
         }
     }
 
@@ -52,12 +50,10 @@ void MovementIn::connectJoyCon() {
     if (!rightJoyCon) {
         try {
             rightJoyCon = std::make_unique<JoyCon>(connect::getRightJoyCon());
-            if (processorRef.updateRightJoyConStatus)
-                processorRef.updateRightJoyConStatus(true);  // Right JoyCon connected
+            processorRef.updateRightJoyConStatus(true);  // Right JoyCon connected
         } catch (const std::exception& e) {
             rightJoyCon.reset();
-            if (processorRef.updateRightJoyConStatus)
-                processorRef.updateRightJoyConStatus(false);  // Right JoyCon failed to connect
+            processorRef.updateRightJoyConStatus(false);  // Right JoyCon failed to connect
         }
     }
 }
