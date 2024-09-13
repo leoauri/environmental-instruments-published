@@ -49,19 +49,20 @@ void EnvironmentalInstrumentsAudioProcessorEditor::applyState()
     juce::MessageManager::callAsync([safeThis]() {
         if (safeThis != nullptr)  // Check if the editor still exists
         {
+            auto& e = *safeThis;
             // Set L and R connection indicators' colours
-            safeThis->leftJCIndicator.setColour(
+            e.leftJCIndicator.setColour(
                 juce::Label::backgroundColourId, 
-                safeThis->processorRef.uiState.lConnected ? juce::Colours::green : juce::Colours::red
+                e.processorRef.uiState.lConnected ? juce::Colours::green : juce::Colours::red
             );
-            safeThis->rightJCIndicator.setColour(
+            e.rightJCIndicator.setColour(
                 juce::Label::backgroundColourId, 
-                safeThis->processorRef.uiState.rConnected ? juce::Colours::green : juce::Colours::red
+                e.processorRef.uiState.rConnected ? juce::Colours::green : juce::Colours::red
             );
             // Set log display text
-            safeThis->logDisplay.setText(safeThis->processorRef.uiState.logText);
+            e.logDisplay.setText(e.processorRef.uiState.logText);
 
-            safeThis->uiUpdatePending = false;
+            e.uiUpdatePending = false;
         }
     });
 }
