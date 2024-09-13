@@ -39,6 +39,10 @@ EnvironmentalInstrumentsAudioProcessorEditor::~EnvironmentalInstrumentsAudioProc
 
 void EnvironmentalInstrumentsAudioProcessorEditor::applyState()
 {
+    if (uiUpdatePending) return;  // Skip if an update is already pending
+
+    uiUpdatePending = true;  // Mark that an update is scheduled
+
     // Do all this in async call to make thread deferential
     juce::MessageManager::callAsync([this]() {
         // Set L and R connection indicators' colours
@@ -53,6 +57,8 @@ void EnvironmentalInstrumentsAudioProcessorEditor::applyState()
         // Set log display text
         // Since setText calls repaint at the end, do this last
         logDisplay.setText(processorRef.uiState.logText);
+
+        uiUpdatePending = false;
     });
 }
 

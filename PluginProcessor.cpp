@@ -198,6 +198,7 @@ void EnvironmentalInstrumentsAudioProcessor::destroyEditor()
 
 void EnvironmentalInstrumentsAudioProcessor::logMessage(const juce::String &message)
 {
+    juce::ScopedLock lock(logLock);
     // append message to UI log text
     uiState.logText += message + "\n";
     // if there is an editor, tell it to applyState

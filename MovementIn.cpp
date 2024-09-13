@@ -85,7 +85,6 @@ void MovementIn::pollForMovementData() {
 }
 
 void MovementIn::logMessage(const juce::String& message) {
-    juce::ScopedLock lock(logLock);
     // Use the audio processor's logging mechanism
     processorRef.logMessage(message);
 }

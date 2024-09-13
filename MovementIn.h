@@ -39,5 +39,4 @@ private:
     std::mutex dataMutex;
 
     std::atomic<bool> shouldStop{ false };
-    juce::CriticalSection logLock;
 };

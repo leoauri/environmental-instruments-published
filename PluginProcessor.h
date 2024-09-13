@@ -68,6 +68,8 @@ private:
     std::unique_ptr<MovementIn> movementIn;
     EnvironmentalInstrumentsAudioProcessorEditor* pluginEditor;
 
+    juce::CriticalSection logLock;
+
     //==============================================================================
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (EnvironmentalInstrumentsAudioProcessor)
 };

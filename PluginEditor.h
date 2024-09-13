@@ -20,6 +20,7 @@ private:
     EnvironmentalInstrumentsAudioProcessor& processorRef;
     juce::TextEditor logDisplay;
     juce::Label leftJCIndicator, rightJCIndicator;
+    bool uiUpdatePending = false;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (EnvironmentalInstrumentsAudioProcessorEditor)
 };
