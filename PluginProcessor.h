@@ -19,14 +19,13 @@ public:
     ~EnvironmentalInstrumentsAudioProcessor() override;
 
     std::unique_ptr<Backend> backend;
+    std::unique_ptr<MovementIn> movementIn;
 
     void setEditor(EnvironmentalInstrumentsAudioProcessorEditor* editor);
     void destroyEditor();
 
     void logMessage(const juce::String& message);
-    void updateLeftJoyConStatus(const bool connected);
-    void updateRightJoyConStatus(const bool connected);
-    void showMovementData(const SensorData leftJoyConData, const SensorData rightJoyConData);
+    void updateJoyConConnectionStatus(const bool leftJC, const bool rightJC);
 
     //==============================================================================
     void prepareToPlay (double sampleRate, int samplesPerBlock) override;
@@ -63,14 +62,11 @@ public:
     struct UIState {
         bool lConnected = false;
         bool rConnected = false;
-        SensorData lMovement;
-        SensorData rMovement;
         juce::String logText;
     };
     UIState uiState;
 
 private:
-    std::unique_ptr<MovementIn> movementIn;
     EnvironmentalInstrumentsAudioProcessorEditor* pluginEditor;
 
     juce::CriticalSection logLock;

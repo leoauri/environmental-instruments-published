@@ -2,6 +2,7 @@
 
 #include "PluginProcessor.h"
 #include "SpinningDial.h"
+#include "MovementDial.cpp"
 
 //==============================================================================
 class EnvironmentalInstrumentsAudioProcessorEditor final : public juce::AudioProcessorEditor
@@ -11,8 +12,10 @@ public:
     ~EnvironmentalInstrumentsAudioProcessorEditor() override;
 
     //==============================================================================
-    int16_t sumSensorData(SensorData sd);
-    void applyState();
+
+    void showJCConnectionStatus();
+    void logMessage(const juce::String& message);
+
     void paint (juce::Graphics&) override;
     void resized() override;
 
@@ -22,8 +25,8 @@ private:
     EnvironmentalInstrumentsAudioProcessor& processorRef;
     juce::TextEditor logDisplay;
     juce::Label leftJCIndicator, rightJCIndicator;
-    SpinningDial lMovementIndicator, rMovementIndicator;
-    bool uiUpdatePending = false;
+    MovementDial lMovementIndicator, rMovementIndicator;
+
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (EnvironmentalInstrumentsAudioProcessorEditor)
 };

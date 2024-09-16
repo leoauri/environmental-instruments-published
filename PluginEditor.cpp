@@ -2,10 +2,15 @@
 
 #include "PluginProcessor.h"
 #include "PluginEditor.h"
+#include "MovementIn.h"
 
 //==============================================================================
 EnvironmentalInstrumentsAudioProcessorEditor::EnvironmentalInstrumentsAudioProcessorEditor (EnvironmentalInstrumentsAudioProcessor& p)
-    : AudioProcessorEditor (&p), processorRef (p)
+    : AudioProcessorEditor (&p), 
+    processorRef (p),
+    lMovementIndicator([&]() { return processorRef.movementIn->getLeftJoyConData(); }),
+    rMovementIndicator([&]() { return processorRef.movementIn->getRightJoyConData(); })
+
 {
     // Set properties of the TextEditor
     logDisplay.setMultiLine(true);          // Allow multiple lines
@@ -13,24 +18,32 @@ EnvironmentalInstrumentsAudioProcessorEditor::EnvironmentalInstrumentsAudioProce
     logDisplay.setScrollbarsShown(true);    // Show scrollbars if needed
     logDisplay.setCaretVisible(false);      // Hide the caret since it's read-only
     logDisplay.setPopupMenuEnabled(false);  // Disable the context menu
-
+    // Set log display text
+    logDisplay.setText(processorRef.uiState.logText);
     addAndMakeVisible(logDisplay);  // Add the TextEditor to the component hierarchy
 
     leftJCIndicator.setText("L", juce::dontSendNotification);
-    leftJCIndicator.setColour(juce::Label::backgroundColourId, juce::Colours::red);  // Initial disconnected state
     leftJCIndicator.setJustificationType(juce::Justification::centred);
-    addAndMakeVisible(leftJCIndicator);
 
     rightJCIndicator.setText("R", juce::dontSendNotification);
-    rightJCIndicator.setColour(juce::Label::backgroundColourId, juce::Colours::red);  // Initial disconnected state
     rightJCIndicator.setJustificationType(juce::Justification::centred);
+
+    // Set L and R connection indicators' colours
+    leftJCIndicator.setColour(
+        juce::Label::backgroundColourId, 
+        processorRef.uiState.lConnected ? juce::Colours::green : juce::Colours::red
+    );
+    rightJCIndicator.setColour(
+        juce::Label::backgroundColourId, 
+        processorRef.uiState.rConnected ? juce::Colours::green : juce::Colours::red
+    );
+
+    addAndMakeVisible(leftJCIndicator);
     addAndMakeVisible(rightJCIndicator);
 
     addAndMakeVisible(lMovementIndicator);
     addAndMakeVisible(rMovementIndicator);
 
-    // Make sure that before the constructor has finished, you've set the
-    // editor's size to whatever you need it to be.
     setSize (400, 300);
 
     // Tell the Processor that I exist
@@ -42,19 +55,8 @@ EnvironmentalInstrumentsAudioProcessorEditor::~EnvironmentalInstrumentsAudioProc
     processorRef.destroyEditor();
 }
 
-int16_t EnvironmentalInstrumentsAudioProcessorEditor::sumSensorData(SensorData sd)
+void EnvironmentalInstrumentsAudioProcessorEditor::showJCConnectionStatus()
 {
-    int16_t* start = &sd.accelerometer[0];
-    int16_t* end = start + 6;
-    return std::accumulate(start, end, int16_t(0));
-}
-
-void EnvironmentalInstrumentsAudioProcessorEditor::applyState()
-{
-    if (uiUpdatePending) return;  // Skip if an update is already pending
-
-    uiUpdatePending = true;  // Mark that an update is scheduled
-
     SafePointer<EnvironmentalInstrumentsAudioProcessorEditor> safeThis(this);
 
     // Do all this in async call to make thread deferential
@@ -71,18 +73,17 @@ void EnvironmentalInstrumentsAudioProcessorEditor::applyState()
                 juce::Label::backgroundColourId, 
                 e.processorRef.uiState.rConnected ? juce::Colours::green : juce::Colours::red
             );
-            // Set L and R movement indicators
-            auto lAngle = static_cast<float>(e.sumSensorData(e.processorRef.uiState.lMovement)) / 8000.0f;
-            e.lMovementIndicator.setAngle(lAngle);
-            auto rAngle = static_cast<float>(e.sumSensorData(e.processorRef.uiState.rMovement)) / 8000.0f;
-            e.rMovementIndicator.setAngle(rAngle);
-
-            // Set log display text
-            e.logDisplay.setText(e.processorRef.uiState.logText);
-
-            e.uiUpdatePending = false;
+            e.leftJCIndicator.repaint();
+            e.rightJCIndicator.repaint();
         }
     });
+}
+
+void EnvironmentalInstrumentsAudioProcessorEditor::logMessage(const juce::String& message)
+{
+    // Append the message to the TextEditor
+    logDisplay.moveCaretToEnd();
+    logDisplay.insertTextAtCaret(message + "\n");
 }
 
 //==============================================================================
@@ -93,8 +94,6 @@ void EnvironmentalInstrumentsAudioProcessorEditor::paint (juce::Graphics& g)
 
     g.setColour (juce::Colours::white);
     g.setFont (15.0f);
-
-    applyState();
 }
 
 void EnvironmentalInstrumentsAudioProcessorEditor::resized()

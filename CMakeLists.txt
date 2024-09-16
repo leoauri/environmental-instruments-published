@@ -41,6 +41,7 @@ target_sources(EnvironmentalInstruments
         PluginProcessor.cpp
         MovementIn.cpp
         SpinningDial.cpp
+        MovementDial.cpp
 )
 
 target_compile_definitions(EnvironmentalInstruments

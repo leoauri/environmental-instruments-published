@@ -201,27 +201,15 @@ void EnvironmentalInstrumentsAudioProcessor::logMessage(const juce::String &mess
     juce::ScopedLock lock(logLock);
     // append message to UI log text
     uiState.logText += message + "\n";
-    // if there is an editor, tell it to applyState
-    if (pluginEditor) pluginEditor->applyState();
+    // log to editor if exists
+    if (pluginEditor) pluginEditor->logMessage(message);
 }
 
-void EnvironmentalInstrumentsAudioProcessor::updateLeftJoyConStatus(const bool connected)
+void EnvironmentalInstrumentsAudioProcessor::updateJoyConConnectionStatus(const bool leftJC, const bool rightJC)
 {
-    uiState.lConnected = connected;
-    if (pluginEditor) pluginEditor->applyState();
-}
-
-void EnvironmentalInstrumentsAudioProcessor::updateRightJoyConStatus(const bool connected)
-{
-    uiState.rConnected = connected;
-    if (pluginEditor) pluginEditor->applyState();
-}
-
-void EnvironmentalInstrumentsAudioProcessor::showMovementData(const SensorData leftJoyConData, const SensorData rightJoyConData)
-{
-    uiState.lMovement = leftJoyConData;
-    uiState.rMovement = rightJoyConData;
-    if (pluginEditor) pluginEditor->applyState();
+    uiState.lConnected = leftJC;
+    uiState.rConnected = rightJC;
+    if (pluginEditor) pluginEditor->showJCConnectionStatus();
 }
 
 //==============================================================================

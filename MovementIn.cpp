@@ -26,7 +26,7 @@ void MovementIn::stopPolling() {
 }
 
 void MovementIn::pollForJoyCons() {
-    logMessage("Polling for JoyCons...");
+    processorRef.logMessage("Polling for JoyCons...");
     while (!shouldStop) {
         connectJoyCon();
 
@@ -39,10 +39,8 @@ void MovementIn::connectJoyCon() {
     if (!leftJoyCon) {
         try {
             leftJoyCon = std::make_unique<JoyCon>(connect::getLeftJoyCon());
-            processorRef.updateLeftJoyConStatus(true);  // Left JoyCon connected
         } catch (const std::exception& e) {
             leftJoyCon.reset();
-            processorRef.updateLeftJoyConStatus(false);  // Left JoyCon failed to connect
         }
     }
 
@@ -50,12 +48,13 @@ void MovementIn::connectJoyCon() {
     if (!rightJoyCon) {
         try {
             rightJoyCon = std::make_unique<JoyCon>(connect::getRightJoyCon());
-            processorRef.updateRightJoyConStatus(true);  // Right JoyCon connected
         } catch (const std::exception& e) {
             rightJoyCon.reset();
-            processorRef.updateRightJoyConStatus(false);  // Right JoyCon failed to connect
         }
     }
+
+    // Update JoyCon connection status
+    processorRef.updateJoyConConnectionStatus(static_cast<bool>(leftJoyCon), static_cast<bool>(rightJoyCon));
 }
 
 void MovementIn::pollForMovementData() {
@@ -78,17 +77,23 @@ void MovementIn::pollForMovementData() {
             rightJoyConData = rightJoyCon->getRawSensorData();
         }
 
-        // juce::MessageManager::callAsync([this]() {
-        //     processorRef.showMovementData(leftJoyConData, rightJoyConData);
-        // });
-
         // Wait until the next cycle without busy-waiting
         std::this_thread::sleep_until(nextTime);
         nextTime += pollingInterval;
     }
 }
 
-void MovementIn::logMessage(const juce::String& message) {
-    // Use the audio processor's logging mechanism
-    processorRef.logMessage(message);
+std::pair<SensorData, SensorData> MovementIn::getJoyConData() {
+    std::lock_guard<std::mutex> lock(dataMutex);
+    return std::make_pair(leftJoyConData, rightJoyConData);
+}
+
+SensorData MovementIn::getLeftJoyConData() {
+    std::lock_guard<std::mutex> lock(dataMutex);
+    return leftJoyConData;
+}
+
+SensorData MovementIn::getRightJoyConData() {
+    std::lock_guard<std::mutex> lock(dataMutex);
+    return rightJoyConData;
 }
