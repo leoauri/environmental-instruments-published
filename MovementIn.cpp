@@ -59,6 +59,9 @@ void MovementIn::connectJoyCon() {
 }
 
 void MovementIn::pollForMovementData() {
+    const auto pollingInterval = std::chrono::milliseconds(15);
+    auto nextTime = std::chrono::steady_clock::now() + pollingInterval;
+
     while (!shouldStop) {
         if (leftJoyCon) {
             // Tell JoyCon to poll
@@ -75,12 +78,13 @@ void MovementIn::pollForMovementData() {
             rightJoyConData = rightJoyCon->getRawSensorData();
         }
 
-        juce::MessageManager::callAsync([this]() {
-            processorRef.showMovementData(leftJoyConData, rightJoyConData);
-        });
+        // juce::MessageManager::callAsync([this]() {
+        //     processorRef.showMovementData(leftJoyConData, rightJoyConData);
+        // });
 
-        // TODO: test for timing instead of sleeping?
-        std::this_thread::sleep_for(std::chrono::milliseconds(15));
+        // Wait until the next cycle without busy-waiting
+        std::this_thread::sleep_until(nextTime);
+        nextTime += pollingInterval;
     }
 }
 
