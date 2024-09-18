@@ -42,6 +42,7 @@ target_sources(EnvironmentalInstruments
         MovementIn.cpp
         SpinningDial.cpp
         MovementDial.cpp
+        SensorToAudio.cpp
 )
 
 target_compile_definitions(EnvironmentalInstruments

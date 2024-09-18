@@ -9,6 +9,7 @@ using SensorData = joy_con_bridge::protocol::SensorData;
 
 class MovementIn;
 class EnvironmentalInstrumentsAudioProcessorEditor;
+class SensorToAudio;
 
 //==============================================================================
 class EnvironmentalInstrumentsAudioProcessor final : public juce::AudioProcessor
@@ -20,6 +21,7 @@ public:
 
     std::unique_ptr<Backend> backend;
     std::unique_ptr<MovementIn> movementIn;
+    std::unique_ptr<SensorToAudio> sensorToAudio;
 
     void setEditor(EnvironmentalInstrumentsAudioProcessorEditor* editor);
     void destroyEditor();
@@ -70,6 +72,8 @@ private:
     EnvironmentalInstrumentsAudioProcessorEditor* pluginEditor;
 
     juce::CriticalSection logLock;
+
+    juce::AudioBuffer<float> sensorAudio;
 
     //==============================================================================
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (EnvironmentalInstrumentsAudioProcessor)

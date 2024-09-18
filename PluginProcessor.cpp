@@ -1,6 +1,7 @@
 #include "PluginProcessor.h"
 #include "PluginEditor.h"
 #include "MovementIn.h"
+#include "SensorToAudio.cpp"
 #include "BinaryData.h"
 
 //==============================================================================
@@ -9,7 +10,8 @@ EnvironmentalInstrumentsAudioProcessor::EnvironmentalInstrumentsAudioProcessor()
                     //    .withInput  ("Input",  juce::AudioChannelSet::mono(), true)
                        .withOutput ("Output", juce::AudioChannelSet::mono(), true)
                        ),
-    movementIn(std::make_unique<MovementIn>(*this))
+    movementIn(std::make_unique<MovementIn>(*this)),
+    sensorToAudio(std::make_unique<SensorToAudio>(*movementIn))
 {
     // Show build info to make sure we actually built
     logMessage("Build " __DATE__ " " __TIME__ " " CMAKE_BUILD_TYPE);
@@ -95,10 +97,7 @@ void EnvironmentalInstrumentsAudioProcessor::changeProgramName (int index, const
 //==============================================================================
 void EnvironmentalInstrumentsAudioProcessor::prepareToPlay (double sampleRate, int samplesPerBlock)
 {
-    // Use this method as the place to do any pre-playback
-    // initialisation that you need..
-    juce::ignoreUnused (sampleRate, samplesPerBlock);
-
+    // pre-playback initialisation
     // Load model
     if (backend->load(
         BinaryData::cornellbird_causal_epoch373_0_99_ts, 
@@ -109,12 +108,17 @@ void EnvironmentalInstrumentsAudioProcessor::prepareToPlay (double sampleRate, i
         logMessage("Model loaded.");
 
     backend->prepare(getTotalNumOutputChannels(), "decode");
+
+    // Pre-allocate sensor audio buffer
+    sensorAudio.setSize(16, static_cast<size_t>(samplesPerBlock));
+
+    // start filling circular buffer with sensor data
+    sensorToAudio->prepareToPlay(sampleRate, samplesPerBlock);
 }
 
 void EnvironmentalInstrumentsAudioProcessor::releaseResources()
 {
-    // When playback stops, you can use this as an opportunity to free up any
-    // spare memory, etc.
+    sensorToAudio->stopPolling();
 }
 
 bool EnvironmentalInstrumentsAudioProcessor::isBusesLayoutSupported (const BusesLayout& layouts) const
@@ -136,18 +140,19 @@ void EnvironmentalInstrumentsAudioProcessor::processBlock (juce::AudioBuffer<flo
     juce::ignoreUnused (midiMessages);
     juce::ScopedNoDenormals noDenormals;
 
+    sensorToAudio->startPolling();
+
     int n_samples = outBuffer.getNumSamples();
-    // Construct dummy buffer of 16 channels, where the movement data would go
-    juce::AudioBuffer<float> moveData(16, n_samples);
-    moveData.clear();
+    // fetch sensor data from SensorToAudio
+    sensorToAudio->readBuffer(sensorAudio, n_samples);
 
     std::vector<float*> inBuffersPts;
     std::vector<float*> outBuffersPts;
 
     // Fill inBuffersPts with pointers to the buffer's data
-    for (int channel = 0; channel < moveData.getNumChannels(); ++channel)
+    for (int channel = 0; channel < sensorAudio.getNumChannels(); ++channel)
     {
-        inBuffersPts.push_back(const_cast<float*>(moveData.getReadPointer(channel)));
+        inBuffersPts.push_back(const_cast<float*>(sensorAudio.getReadPointer(channel)));
     }
 
     // Fill outBuffersPts with pointers to the buffer's data
