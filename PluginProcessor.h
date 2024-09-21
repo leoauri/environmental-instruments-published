@@ -6,6 +6,7 @@
 using SensorData = joy_con_bridge::protocol::SensorData;
 
 #include <memory>
+#include <semaphore>
 
 class MovementIn;
 class EnvironmentalInstrumentsAudioProcessorEditor;
@@ -74,6 +75,8 @@ private:
     juce::CriticalSection logLock;
 
     juce::AudioBuffer<float> sensorAudio;
+
+    std::binary_semaphore inputAvailableLock, outputAvailableLock;
 
     //==============================================================================
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (EnvironmentalInstrumentsAudioProcessor)

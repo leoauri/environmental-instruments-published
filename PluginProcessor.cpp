@@ -11,7 +11,8 @@ EnvironmentalInstrumentsAudioProcessor::EnvironmentalInstrumentsAudioProcessor()
                        .withOutput ("Output", juce::AudioChannelSet::mono(), true)
                        ),
     movementIn(std::make_unique<MovementIn>(*this)),
-    sensorToAudio(std::make_unique<SensorToAudio>(*movementIn))
+    sensorToAudio(std::make_unique<SensorToAudio>(*movementIn)),
+    inputAvailableLock(0), outputAvailableLock(1)
 {
     // Show build info to make sure we actually built
     logMessage("Build " __DATE__ " " __TIME__ " " CMAKE_BUILD_TYPE);
