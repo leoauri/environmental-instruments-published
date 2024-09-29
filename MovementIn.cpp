@@ -63,18 +63,28 @@ void MovementIn::pollForMovementData() {
 
     while (!shouldStop) {
         if (leftJoyCon) {
-            // Tell JoyCon to poll
-            leftJoyCon->poll();
-            // Lock and update data
-            std::lock_guard<std::mutex> lock(dataMutex);
-            leftJoyConData = leftJoyCon->getRawSensorData();
+            try {
+                // Tell JoyCon to poll
+                leftJoyCon->poll();
+                // Lock and update data
+                std::lock_guard<std::mutex> lock(dataMutex);
+                leftJoyConData = leftJoyCon->getRawSensorData();
+            }
+            catch (const std::exception& e) {
+                leftJoyCon.reset();
+            }
         } 
         if (rightJoyCon) {
-            // Tell JoyCon to poll
-            rightJoyCon->poll();
-            // Lock and update data
-            std::lock_guard<std::mutex> lock(dataMutex);
-            rightJoyConData = rightJoyCon->getRawSensorData();
+            try {
+                // Tell JoyCon to poll
+                rightJoyCon->poll();
+                // Lock and update data
+                std::lock_guard<std::mutex> lock(dataMutex);
+                rightJoyConData = rightJoyCon->getRawSensorData();
+            }
+            catch (const std::exception& e) {
+                rightJoyCon.reset();
+            }
         }
 
         // Wait until the next cycle without busy-waiting
