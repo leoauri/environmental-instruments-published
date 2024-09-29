@@ -4,9 +4,10 @@
 #include <cmath>
 #include <algorithm>
 
-#include <juce_audio_basics/juce_audio_basics.h>  // For juce::AbstractFifo
+#include <juce_audio_basics/juce_audio_basics.h>
 
 #include "MovementIn.h"
+#include "circular_buffer.h"
 
 class SensorToAudio
 {
@@ -15,7 +16,9 @@ public:
     {}
 
     ~SensorToAudio()
-    {}
+    {
+        stopPolling();
+    }
 
     void startPolling()
     {
@@ -33,62 +36,38 @@ public:
             bufferThread.join();  // Ensure the thread is joined before exiting
     }
 
-    void prepareToPlay(double sr, int spb)
+    void prepareToPlay(double sr, int smw)
     {
         sampleRate = sr;
-        samplesPerBlock = spb;
+        sizeModelWindow = smw;
 
-        // Pre-allocate sensor audio buffer and initialise FIFO
-        sensorAudio.resize(static_cast<size_t>(4 * samplesPerBlock));
-        bufferFifo.setTotalSize(4 * samplesPerBlock);
-    }
-
-    void readBuffer(std::vector<std::array<float, 16>>& outBuffer, int numSamples)
-    {
-        int start1, size1, start2, size2;
-        bufferFifo.prepareToRead(numSamples, start1, size1, start2, size2);
-
-        if (size1 > 0)
-        {
-            std::copy(sensorAudio.begin() + start1, sensorAudio.begin() + start1 + size1, outBuffer.begin());
-        }
-        if (size2 > 0)
-        {
-            std::copy(sensorAudio.begin() + start2, sensorAudio.begin() + start2 + size2, outBuffer.begin() + size1);
-        }
-
-        bufferFifo.finishedRead(numSamples);
+        // allocate cirtcular buffers, set freezing mode
+        sensorAudio = std::make_unique<circular_buffer<float>[]>(16);
+        for (size_t c(0); c < 16; c++)
+            {
+                // This should be initialised to model window size
+                sensorAudio[c].initialize(sizeModelWindow);
+                sensorAudio[c].freezing = true;
+            }
     }
 
     void readBuffer(juce::AudioBuffer<float>& audioBuffer, int numSamples)
     {
-        int start1, size1, start2, size2;
-        bufferFifo.prepareToRead(numSamples, start1, size1, start2, size2);
+        int channels = audioBuffer.getNumChannels();
 
-        // Assuming sensorAudio is interleaved and each entry in the array corresponds to a frame (all channel data together)
-        if (size1 > 0)
+        std::lock_guard<std::mutex> lock(bufferLock);
+        for (int c(0); c < channels; c++)
         {
-            for (int channel = 0; channel < audioBuffer.getNumChannels(); ++channel)
-            {
-                for (int i = 0; i < size1; ++i)
-                {
-                    audioBuffer.setSample(channel, i, sensorAudio[start1 + i][channel]);
-                }
-            }
+            float* cPtr = audioBuffer.getWritePointer(c);
+            sensorAudio[c].get(cPtr, numSamples);
         }
-        
-        if (size2 > 0)
-        {
-            for (int channel = 0; channel < audioBuffer.getNumChannels(); ++channel)
-            {
-                for (int i = 0; i < size2; ++i)
-                {
-                    audioBuffer.setSample(channel, size1 + i, sensorAudio[start2 + i][channel]);
-                }
-            }
-        }
+    }
 
-        bufferFifo.finishedRead(numSamples);
+    bool full()
+    {
+        if (sensorAudio)
+            return sensorAudio[0].full();
+        return false;
     }
 
 private:
@@ -98,10 +77,10 @@ private:
 
     MovementIn& movementIn;
     double sampleRate;
-    int samplesPerBlock;
+    int sizeModelWindow;
 
-    juce::AbstractFifo bufferFifo{512}; // arbitrary size
-    std::vector<std::array<float, 16>> sensorAudio;
+    std::unique_ptr<circular_buffer<float>[]> sensorAudio;
+    std::mutex bufferLock;
 
     void fillBuffer()
     {
@@ -136,19 +115,13 @@ private:
             int samplesToWrite = static_cast<int>(std::ceil(fractionalSampleProgress));  // Round up
             fractionalSampleProgress -= samplesToWrite; // Keep the fractional part for the next loop
 
-            // write to circular buffer
-            if (int free = bufferFifo.getFreeSpace())
+            // write to circular buffers
             {
-                samplesToWrite = std::min(samplesToWrite, free);
-                int start1, size1, start2, size2;
-                bufferFifo.prepareToWrite(samplesToWrite, start1, size1, start2, size2);
-
-                for (int i = 0; i < size1; ++i)
-                    sensorAudio[start1 + i] = data;
-                for (int i = 0; i < size2; ++i)
-                    sensorAudio[start2 + i] = data;
-
-                bufferFifo.finishedWrite(samplesToWrite);
+                std::lock_guard<std::mutex> lock(bufferLock);
+                for (size_t c(0); c < 16; c++)
+                {
+                    sensorAudio[c].put_repeat(data[c], samplesToWrite);
+                }
             }
 
             std::this_thread::sleep_until(nextTime);

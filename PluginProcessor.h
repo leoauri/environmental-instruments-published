@@ -1,5 +1,7 @@
 #pragma once
 
+#include "circular_buffer.h"
+
 #include <juce_audio_processors/juce_audio_processors.h>
 #include "backend.h"
 #include "JoyConBridge/src/JoyConBridge/protocol.h"
@@ -7,6 +9,7 @@ using SensorData = joy_con_bridge::protocol::SensorData;
 
 #include <memory>
 #include <semaphore>
+#include <thread>
 
 class MovementIn;
 class EnvironmentalInstrumentsAudioProcessorEditor;
@@ -75,8 +78,19 @@ private:
     juce::CriticalSection logLock;
 
     juce::AudioBuffer<float> sensorAudio;
+    juce::AudioBuffer<float> modelAudio;
+
+    std::vector<float*> inBuffersPts;
+    std::vector<float*> outBuffersPts;
+    int audioBufferNumSamples;
+    int sizeModelWindow;
+
+    std::unique_ptr<circular_buffer<float>[]> outModelBuffer;
 
     std::binary_semaphore inputAvailableLock, outputAvailableLock;
+    std::unique_ptr<std::thread> backendThread;
+    void runBackend();
+    bool shouldStopBackend;
 
     //==============================================================================
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (EnvironmentalInstrumentsAudioProcessor)

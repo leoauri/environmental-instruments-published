@@ -5,6 +5,13 @@
 
 cmake_minimum_required(VERSION 3.22)
 
+if(CMAKE_BUILD_TYPE STREQUAL "Debug")
+    # enable AddressSanitizer to detect memory issues
+    # mainly useful for debugging segmentation faults during compilation
+    # set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -fsanitize=address")
+    # set(CMAKE_LINKER_FLAGS "${CMAKE_LINKER_FLAGS} -fsanitize=address")
+endif()
+
 # The top-level CMakeLists.txt file for a project must contain a literal, direct call to the
 # `project()` command. `project()` sets up some helpful variables that describe source/binary
 # directories, and the current project version. This is a standard CMake command.
@@ -43,6 +50,7 @@ target_sources(EnvironmentalInstruments
         SpinningDial.cpp
         MovementDial.cpp
         SensorToAudio.cpp
+        circular_buffer.h
 )
 
 target_compile_definitions(EnvironmentalInstruments
@@ -65,7 +73,7 @@ add_subdirectory(models)
 set(CMAKE_POSITION_INDEPENDENT_CODE ON)
 
 if (APPLE)
-    set(CMAKE_CXX_FLAGS "-faligned-allocation")
+    set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -faligned-allocation")
     if (CMAKE_OSX_ARCHITECTURES STREQUAL "")
         set(CMAKE_OSX_ARCHITECTURES ${CMAKE_HOST_SYSTEM_PROCESSOR})
     endif()

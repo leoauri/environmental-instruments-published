@@ -95,33 +95,6 @@ void EnvironmentalInstrumentsAudioProcessor::changeProgramName (int index, const
     juce::ignoreUnused (index, newName);
 }
 
-//==============================================================================
-void EnvironmentalInstrumentsAudioProcessor::prepareToPlay (double sampleRate, int samplesPerBlock)
-{
-    // pre-playback initialisation
-    // Load model
-    if (backend->load(
-        BinaryData::cornellbird_causal_epoch373_0_99_ts, 
-        BinaryData::cornellbird_causal_epoch373_0_99_tsSize
-    ))
-        logMessage("Model load error.");
-    else
-        logMessage("Model loaded.");
-
-    backend->prepare(getTotalNumOutputChannels(), "decode");
-
-    // Pre-allocate sensor audio buffer
-    sensorAudio.setSize(16, static_cast<size_t>(samplesPerBlock));
-
-    // start filling circular buffer with sensor data
-    sensorToAudio->prepareToPlay(sampleRate, samplesPerBlock);
-}
-
-void EnvironmentalInstrumentsAudioProcessor::releaseResources()
-{
-    sensorToAudio->stopPolling();
-}
-
 bool EnvironmentalInstrumentsAudioProcessor::isBusesLayoutSupported (const BusesLayout& layouts) const
 {
     // This is the place where you check if the layout is supported.
@@ -135,34 +108,132 @@ bool EnvironmentalInstrumentsAudioProcessor::isBusesLayoutSupported (const Buses
     return true;
 }
 
+//==============================================================================
+void EnvironmentalInstrumentsAudioProcessor::prepareToPlay (double sampleRate, int samplesPerBlock)
+{
+    // pre-playback initialisation
+    audioBufferNumSamples = samplesPerBlock;
+
+    // Load model
+    if (backend->load(
+        BinaryData::cornellbird_causal_epoch373_0_99_ts, 
+        BinaryData::cornellbird_causal_epoch373_0_99_tsSize
+    ))
+        logMessage("Model load error.");
+    else
+        logMessage("Model loaded.");
+
+    auto modelParams = backend->get_method_params("decode");
+    // Get from model param: in_ratio
+    sizeModelWindow = modelParams[1];
+    
+    int outputChannels = getTotalNumOutputChannels();
+
+    // Check output dimension agrees with model
+    int modelOutputChannels = modelParams[2];
+    if (outputChannels != modelOutputChannels)
+    {
+        throw std::runtime_error("Channel mismatch - plugin outputs: " + 
+                                  std::to_string(outputChannels) + 
+                                  ", model outputs: " + std::to_string(modelOutputChannels));
+    }
+
+    backend->prepare(outputChannels, "decode");
+
+    int modelInputDim = modelParams[0];
+
+    // Pre-allocate model audio buffers
+    sensorAudio.setSize(modelInputDim, sizeModelWindow);
+    modelAudio.setSize(outputChannels, sizeModelWindow);
+    // This will be transferred to audio out when model runs, so shouldn't contain garbage
+    modelAudio.clear();
+
+    // initialize model out buffer
+    outModelBuffer = std::make_unique<circular_buffer<float>[]>(outputChannels);
+    for (int c(0); c < outputChannels; c++)
+        outModelBuffer[c].initialize(sizeModelWindow);
+
+    // Pre-allocate pointer vectors with number of channels
+    inBuffersPts.reserve(modelInputDim);
+    outBuffersPts.reserve(outputChannels);
+    inBuffersPts.clear();
+    outBuffersPts.clear();
+
+    // Fill with pointers to model buffers
+    for (int c = 0; c < modelInputDim; ++c)
+    {
+        inBuffersPts.push_back(const_cast<float*>(sensorAudio.getReadPointer(c)));
+    }
+    for (int c = 0; c < outputChannels; ++c)
+    {
+        outBuffersPts.push_back(modelAudio.getWritePointer(c));
+    }
+
+    // prepare to fill circular buffer with sensor data
+    sensorToAudio->prepareToPlay(sampleRate, sizeModelWindow);
+
+    shouldStopBackend = false;
+    backendThread = std::make_unique<std::thread>(
+        &EnvironmentalInstrumentsAudioProcessor::runBackend, 
+        this
+    );
+}
+
+void EnvironmentalInstrumentsAudioProcessor::releaseResources()
+{
+    shouldStopBackend = true;
+    if (backendThread && backendThread->joinable())
+        {
+            backendThread->join();
+            backendThread.reset();
+        }
+
+    sensorToAudio->stopPolling();
+}
+
+// run backend loop
+void EnvironmentalInstrumentsAudioProcessor::runBackend()
+{
+    while (!shouldStopBackend)
+    {
+        if (inputAvailableLock.try_acquire_for(std::chrono::milliseconds(200)))
+        {
+            backend->perform(inBuffersPts, outBuffersPts, sizeModelWindow, "decode", 1);
+            outputAvailableLock.release();
+        }
+    }
+}
+
 void EnvironmentalInstrumentsAudioProcessor::processBlock (juce::AudioBuffer<float>& outBuffer,
                                               juce::MidiBuffer& midiMessages)
 {
+    sensorToAudio->startPolling();
+
     juce::ignoreUnused (midiMessages);
     juce::ScopedNoDenormals noDenormals;
 
-    sensorToAudio->startPolling();
+    // audioBufferNumSamples = outBuffer.getNumSamples();
 
-    int n_samples = outBuffer.getNumSamples();
-    // fetch sensor data from SensorToAudio
-    sensorToAudio->readBuffer(sensorAudio, n_samples);
-
-    std::vector<float*> inBuffersPts;
-    std::vector<float*> outBuffersPts;
-
-    // Fill inBuffersPts with pointers to the buffer's data
-    for (int channel = 0; channel < sensorAudio.getNumChannels(); ++channel)
+    // check for sensor buffer is filled (?) and backend is ready
+    // Not sure if have to really check for full, since I made this freezing buffer
+    // TODO: think about mismatching buffer sizes, what happens then
+    if (sensorToAudio->full() && outputAvailableLock.try_acquire())
+    // if (outputAvailableLock.try_acquire())
     {
-        inBuffersPts.push_back(const_cast<float*>(sensorAudio.getReadPointer(channel)));
+        // fetch sensor data from SensorToAudio. This is the model input buffer
+        sensorToAudio->readBuffer(sensorAudio, sizeModelWindow);
+
+        // transfer from model out buffer to out circular buffer
+        for (int c(0); c < outBuffer.getNumChannels(); c++)
+            outModelBuffer[c].put(modelAudio.getReadPointer(c), sizeModelWindow);
+
+        // signal backend thread to process
+        inputAvailableLock.release();
     }
 
-    // Fill outBuffersPts with pointers to the buffer's data
-    for (int channel = 0; channel < outBuffer.getNumChannels(); ++channel)
-    {
-        outBuffersPts.push_back(outBuffer.getWritePointer(channel));
-    }
-
-    backend->perform(inBuffersPts, outBuffersPts, n_samples, "decode", 1);
+    // transfer from out circular buffer to audio out buffer
+    for (int c(0); c < outBuffer.getNumChannels(); c++)
+        outModelBuffer[c].get(outBuffer.getWritePointer(c), audioBufferNumSamples);
 }
 
 //==============================================================================
