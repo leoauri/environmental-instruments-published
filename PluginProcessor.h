@@ -70,7 +70,7 @@ public:
     UIState uiState;
 
 private:
-    EnvironmentalInstrumentsAudioProcessorEditor* pluginEditor;
+    EnvironmentalInstrumentsAudioProcessorEditor* pluginEditor = nullptr;
 
     juce::CriticalSection logLock;
 
