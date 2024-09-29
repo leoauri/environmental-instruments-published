@@ -151,7 +151,8 @@ void EnvironmentalInstrumentsAudioProcessor::prepareToPlay (double sampleRate, i
     // initialize model out buffer
     outModelBuffer = std::make_unique<circular_buffer<float>[]>(outputChannels);
     for (int c(0); c < outputChannels; c++)
-        outModelBuffer[c].initialize(sizeModelWindow);
+        // TODO: make sure buffer is big enough to store model window and audio buffer plus some
+        outModelBuffer[c].initialize(sizeModelWindow * 2);
 
     // Pre-allocate pointer vectors with number of channels
     inBuffersPts.reserve(modelInputDim);
@@ -171,6 +172,7 @@ void EnvironmentalInstrumentsAudioProcessor::prepareToPlay (double sampleRate, i
 
     // prepare to fill circular buffer with sensor data
     sensorToAudio->prepareToPlay(sampleRate, sizeModelWindow);
+    runAudio = false;
 
     shouldStopBackend = false;
     backendThread = std::make_unique<std::thread>(
@@ -212,12 +214,15 @@ void EnvironmentalInstrumentsAudioProcessor::processBlock (juce::AudioBuffer<flo
     juce::ignoreUnused (midiMessages);
     juce::ScopedNoDenormals noDenormals;
 
-    // audioBufferNumSamples = outBuffer.getNumSamples();
+    // TODO: if not running audio, check if buffer is sufficient, 
+    // shave to right size (throw away stale samples), start audio
+    if (!runAudio && sensorToAudio->size() >= sizeModelWindow)
+    {
+        sensorToAudio->shave(sizeModelWindow);
+        runAudio = true;
+    }
 
-    // check for sensor buffer is filled (?) and backend is ready
-    // Not sure if have to really check for full, since I made this freezing buffer
-    // TODO: think about mismatching buffer sizes, what happens then
-    if (sensorToAudio->full() && outputAvailableLock.try_acquire())
+    if (runAudio && sensorToAudio->size() >= sizeModelWindow && outputAvailableLock.try_acquire())
     // if (outputAvailableLock.try_acquire())
     {
         // fetch sensor data from SensorToAudio. This is the model input buffer

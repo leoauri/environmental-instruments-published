@@ -14,6 +14,8 @@ public:
   void put_repeat(const T& value, int N);
   void get(T *output_array, int N);
   void reset();
+  size_t size();
+  void shave(const size_t new_size);
 
   bool freezing = false;
 
@@ -21,9 +23,8 @@ protected:
   std::unique_ptr<T[]> _buffer;
   size_t _max_size;
 
-  int _head = 0;
-  int _tail = 0;
-  int _count = 0;
+  unsigned int _head = 0;
+  unsigned int _tail = 0;
   bool _full = false;
 };
 
@@ -85,7 +86,7 @@ void circular_buffer<T>::get(T *output_array, int N) {
     if (empty()) {
       if (freezing)
       {
-        int lastTail = (_tail == 0) ? _max_size - 1 : _tail - 1;
+        size_t lastTail = (_tail == 0) ? _max_size - 1 : _tail - 1;
         *(output_array++) = _buffer[lastTail];
       }
       else
@@ -103,6 +104,27 @@ void circular_buffer<T>::get(T *output_array, int N) {
 template <class T>
 void circular_buffer<T>::reset() {
   _head = _tail;
-  _count = 0;
   _full = false;
+}
+
+// Number of elements the currently holds
+template <class T>
+size_t circular_buffer<T>::size() {
+    if (_full) {
+        return _max_size;
+    } else if (_head >= _tail) {
+        return _head - _tail;
+    } else {
+        return _max_size - _tail + _head;
+    }
+}
+
+// Retain new_size most recent by discarding stale elements
+template <class T>
+void circular_buffer<T>::shave(const size_t new_size)
+{
+  while (size() > new_size) {
+    _tail = (_tail + 1) % _max_size;
+    _full = false;
+  }
 }

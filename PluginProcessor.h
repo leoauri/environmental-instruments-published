@@ -84,6 +84,7 @@ private:
     std::vector<float*> outBuffersPts;
     int audioBufferNumSamples;
     int sizeModelWindow;
+    bool runAudio;
 
     std::unique_ptr<circular_buffer<float>[]> outModelBuffer;
 

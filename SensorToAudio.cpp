@@ -42,21 +42,19 @@ public:
         sizeModelWindow = smw;
 
         // allocate cirtcular buffers, set freezing mode
-        sensorAudio = std::make_unique<circular_buffer<float>[]>(16);
-        for (size_t c(0); c < 16; c++)
+        sensorAudio = std::make_unique<circular_buffer<float>[]>(channels);
+        for (size_t c(0); c < channels; c++)
             {
-                // This should be initialised to model window size
-                sensorAudio[c].initialize(sizeModelWindow);
+                // TODO: make sure this is big enough for model window or audio buffer plus some
+                sensorAudio[c].initialize(sizeModelWindow * 2);
                 sensorAudio[c].freezing = true;
             }
     }
 
     void readBuffer(juce::AudioBuffer<float>& audioBuffer, int numSamples)
     {
-        int channels = audioBuffer.getNumChannels();
-
         std::lock_guard<std::mutex> lock(bufferLock);
-        for (int c(0); c < channels; c++)
+        for (size_t c(0); c < channels; c++)
         {
             float* cPtr = audioBuffer.getWritePointer(c);
             sensorAudio[c].get(cPtr, numSamples);
@@ -70,6 +68,23 @@ public:
         return false;
     }
 
+    size_t size()
+    {
+        if (sensorAudio)
+            return sensorAudio[0].size();
+        return 0;
+    }
+
+    void shave(size_t newSize)
+    {
+        if (sensorAudio)
+        {
+            std::lock_guard<std::mutex> lock(bufferLock);
+            for (size_t c(0); c < channels; c++)
+                sensorAudio[c].shave(newSize);
+        }
+    }
+
 private:
     static constexpr int sensorPeriod = 15; // period of sensor polling
     std::thread bufferThread;
@@ -78,6 +93,7 @@ private:
     MovementIn& movementIn;
     double sampleRate;
     int sizeModelWindow;
+    static constexpr size_t channels = 16;
 
     std::unique_ptr<circular_buffer<float>[]> sensorAudio;
     std::mutex bufferLock;
@@ -103,7 +119,7 @@ private:
             std::transform(&rjc.accelerometer[0], &rjc.accelerometer[0] + 6, fjc.begin() + 6, tof);
 
             // Construct sensor data array
-            std::array<float, 16> data = {
+            std::array<float, channels> data = {
                 fjc[0], fjc[1], fjc[2],
                 fjc[6], fjc[7], fjc[8],
                 fjc[4], fjc[9], fjc[3],
@@ -118,7 +134,7 @@ private:
             // write to circular buffers
             {
                 std::lock_guard<std::mutex> lock(bufferLock);
-                for (size_t c(0); c < 16; c++)
+                for (size_t c(0); c < channels; c++)
                 {
                     sensorAudio[c].put_repeat(data[c], samplesToWrite);
                 }
