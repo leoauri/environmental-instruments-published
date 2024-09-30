@@ -14,6 +14,9 @@ EnvironmentalInstrumentsAudioProcessor::EnvironmentalInstrumentsAudioProcessor()
     sensorToAudio(std::make_unique<SensorToAudio>(*movementIn)),
     inputAvailableLock(0), outputAvailableLock(1)
 {
+    logMessage("Version " + std::to_string(PROJECT_VERSION_MAJOR) + "." 
+                          + std::to_string(PROJECT_VERSION_MINOR) + "." 
+                          + std::to_string(PROJECT_VERSION_PATCH));
     // Show build info to make sure we actually built
     logMessage("Build " __DATE__ " " __TIME__ " " CMAKE_BUILD_TYPE);
 
