@@ -15,7 +15,7 @@ endif()
 # The top-level CMakeLists.txt file for a project must contain a literal, direct call to the
 # `project()` command. `project()` sets up some helpful variables that describe source/binary
 # directories, and the current project version. This is a standard CMake command.
-project(ENVIRONMENTAL_INSTRUMENTS VERSION 0.0.1)
+project(ENVIRONMENTAL_INSTRUMENTS VERSION 0.1.0)
 
 add_subdirectory(JUCE)                    # If you've put JUCE in a subdirectory called JUCE
 juce_add_plugin(EnvironmentalInstruments

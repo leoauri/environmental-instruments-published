@@ -59,7 +59,7 @@ void MovementIn::connectJoyCon() {
 
 void MovementIn::pollForMovementData() {
     const auto pollingInterval = std::chrono::milliseconds(15);
-    auto nextTime = std::chrono::steady_clock::now() + pollingInterval;
+    auto nextTime = std::chrono::steady_clock::now();
 
     while (!shouldStop) {
         if (leftJoyCon) {
@@ -87,9 +87,10 @@ void MovementIn::pollForMovementData() {
             }
         }
 
-        // Wait until the next cycle without busy-waiting
+        // wait until next polling time
+        while (nextTime <= std::chrono::steady_clock::now())
+            nextTime += pollingInterval;
         std::this_thread::sleep_until(nextTime);
-        nextTime += pollingInterval;
     }
 }
 
