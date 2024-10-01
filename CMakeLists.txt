@@ -1,3 +1,5 @@
+# TODO: work out how to remove local libtorch path from linker
+
 # The first line of any CMake project should be a call to `cmake_minimum_required`, which checks
 # that the installed CMake will be able to understand the following CMakeLists, and ensures that
 # CMake's behaviour is compatible with the named version. This is a standard CMake command, so more
@@ -15,7 +17,13 @@ endif()
 # The top-level CMakeLists.txt file for a project must contain a literal, direct call to the
 # `project()` command. `project()` sets up some helpful variables that describe source/binary
 # directories, and the current project version. This is a standard CMake command.
-project(ENVIRONMENTAL_INSTRUMENTS VERSION 0.1.1)
+project(ENVIRONMENTAL_INSTRUMENTS VERSION 0.1.2)
+
+# For debugging linker commands
+# set(CMAKE_VERBOSE_MAKEFILE ON)
+
+# Bundle linked libraries, so don't add local paths
+set(CMAKE_INSTALL_RPATH_USE_LINK_PATH FALSE)
 
 add_subdirectory(JUCE)                    # If you've put JUCE in a subdirectory called JUCE
 juce_add_plugin(EnvironmentalInstruments
@@ -87,7 +95,6 @@ endif()
 set(CMAKE_PREFIX_PATH "${CMAKE_SOURCE_DIR}/libtorch")
 find_package(Torch REQUIRED)
 set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} ${TORCH_CXX_FLAGS}")
-message("CMAKE_CXX_FLAGS: ${CMAKE_CXX_FLAGS}")
 
 # The following code block is suggested to be used on Windows.
 # According to https://github.com/pytorch/pytorch/issues/25457,
@@ -112,10 +119,13 @@ target_include_directories(EnvironmentalInstruments
 add_subdirectory(JoyConBridge/src/JoyConBridge)
 target_include_directories(EnvironmentalInstruments PRIVATE ${CMAKE_SOURCE_DIR}/JoyConBridge/src/JoyConBridge)
 
+message("CMAKE_CXX_FLAGS: ${CMAKE_CXX_FLAGS}")
+message("TORCH_LIBRARIES: ${TORCH_LIBRARIES}")
+
 target_link_libraries(EnvironmentalInstruments
     PRIVATE
         EnvironmentalInstrumentsData 
-        "${TORCH_LIBRARIES}"
+        # "${TORCH_LIBRARIES}"
         backend
         juce::juce_audio_utils
         JoyConBridge
@@ -124,3 +134,82 @@ target_link_libraries(EnvironmentalInstruments
         juce::juce_recommended_lto_flags
         juce::juce_recommended_warning_flags
 )
+
+message(STATUS "Binary directory: ${CMAKE_BINARY_DIR}")
+message(STATUS "TORCH_INSTALL_PREFIX: ${TORCH_INSTALL_PREFIX}")
+
+# Get the JUCE formats for the EnvironmentalInstruments target
+get_target_property(EI_FORMATS EnvironmentalInstruments JUCE_FORMATS)
+message(STATUS "Target formats: ${EI_FORMATS}")
+
+if (APPLE) 
+    # Iterate over the formats and set INSTALL_RPATH for each sub-target
+    # Loads dylibs from bundle
+    foreach(format ${EI_FORMATS})
+        set_target_properties(EnvironmentalInstruments_${format} PROPERTIES
+            # BUILD_WITH_INSTALL_RPATH TRUE
+            # INSTALL_RPATH "@loader_path"
+            BUILD_WITH_INSTALL_RPATH FALSE
+            LINK_FLAGS "-Wl,-rpath,@loader_path/"
+        )
+        message(STATUS "Set INSTALL_RPATH for EnvironmentalInstruments_${format}")
+    endforeach()
+    # COPY TORCH DYLIB IN THE LOADER FOLDER FOR STANDALONE
+    add_custom_command( 
+        TARGET EnvironmentalInstruments 
+        POST_BUILD 
+        COMMAND cp "${TORCH_INSTALL_PREFIX}/lib/*.dylib" "${CMAKE_BINARY_DIR}/EnvironmentalInstruments_artefacts/${CMAKE_BUILD_TYPE}/Standalone/EnvironmentalInstruments.app/Contents/MacOS/"
+        COMMENT "Copy Torch Libraries to Standalone"
+    )
+    # COPY TORCH DYLIB IN THE LOADER FOLDER FOR VST3
+    add_custom_command( 
+        TARGET EnvironmentalInstruments 
+        POST_BUILD 
+        COMMAND cp "${TORCH_INSTALL_PREFIX}/lib/*.dylib" "${CMAKE_BINARY_DIR}/EnvironmentalInstruments_artefacts/${CMAKE_BUILD_TYPE}/VST3/EnvironmentalInstruments.vst3/Contents/MacOS/"
+        COMMENT "Copy Torch Libraries to VST3"
+    )
+
+    # if (CMAKE_OSX_ARCHITECTURES STREQUAL "arm64")
+    #     add_custom_command( 
+    #         TARGET EnvironmentalInstruments 
+    #         POST_BUILD 
+    #         COMMAND "codesign" "--force" "--deep" "-s" "-" "${CMAKE_LIBRARY_OUTPUT_DIRECTORY}/${EnvironmentalInstruments_EXTERN_OUTPUT_NAME}.mxo"
+    #         COMMENT "Codesign external" 
+    #     )
+    # endif()
+endif()
+
+if (MSVC) # COPY TORCH DLL IN THE LOADER FOLDER
+    add_custom_command(TARGET EnvironmentalInstruments POST_BUILD
+        COMMAND ${CMAKE_COMMAND} -E copy_directory "${TORCH_INSTALL_PREFIX}/lib/" ${CMAKE_LIBRARY_OUTPUT_DIRECTORY}/
+    )
+    set_property(TARGET EnvironmentalInstruments PROPERTY CXX_STANDARD 20)
+endif()
+
+# Show all defined targets
+# Taken from https://stackoverflow.com/a/62311397
+function(get_all_targets var)
+    set(targets)
+    get_all_targets_recursive(targets ${CMAKE_CURRENT_SOURCE_DIR})
+    set(${var} ${targets} PARENT_SCOPE)
+endfunction()
+
+macro(get_all_targets_recursive targets dir)
+    get_property(subdirectories DIRECTORY ${dir} PROPERTY SUBDIRECTORIES)
+    foreach(subdir ${subdirectories})
+        get_all_targets_recursive(${targets} ${subdir})
+    endforeach()
+
+    get_property(current_targets DIRECTORY ${dir} PROPERTY BUILDSYSTEM_TARGETS)
+    list(APPEND ${targets} ${current_targets})
+endmacro()
+
+get_all_targets(all_targets)
+message("All targets: ${all_targets}")
+
+get_target_property(install_rpath_use_link_path EnvironmentalInstruments_Standalone INSTALL_RPATH_USE_LINK_PATH)
+get_target_property(target_rpath EnvironmentalInstruments_Standalone INSTALL_RPATH)
+get_target_property(target_build_rpath EnvironmentalInstruments_Standalone BUILD_WITH_INSTALL_RPATH)
+message(STATUS "INSTALL_RPATH of EnvironmentalInstruments_Standalone: ${target_rpath}")
+message(STATUS "BUILD_WITH_INSTALL_RPATH of EnvironmentalInstruments_Standalone: ${target_build_rpath}")
+message(STATUS "INSTALL_RPATH_USE_LINK_PATH of EnvironmentalInstruments_Standalone: ${INSTALL_RPATH_USE_LINK_PATH}")
