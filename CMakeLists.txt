@@ -169,6 +169,21 @@ if (APPLE)
         COMMENT "Copy Torch Libraries to VST3"
     )
 
+    add_custom_command(
+        TARGET EnvironmentalInstruments
+        POST_BUILD
+        COMMAND cp "${CMAKE_BINARY_DIR}/JoyConBridge/src/JoyConBridge/hidapi/src/mac/*.dylib"
+        "${CMAKE_BINARY_DIR}/EnvironmentalInstruments_artefacts/${CMAKE_BUILD_TYPE}/Standalone/EnvironmentalInstruments.app/Contents/MacOS/"
+        COMMENT "Copy HIDAPI dylibs to Standalone target"
+    )
+    add_custom_command(
+        TARGET EnvironmentalInstruments
+        POST_BUILD
+        COMMAND cp "${CMAKE_BINARY_DIR}/JoyConBridge/src/JoyConBridge/hidapi/src/mac/*.dylib"
+        "${CMAKE_BINARY_DIR}/EnvironmentalInstruments_artefacts/${CMAKE_BUILD_TYPE}/VST3/EnvironmentalInstruments.vst3/Contents/MacOS/"
+        COMMENT "Copy HIDAPI dylibs to VST3 target"
+    )
+
     # if (CMAKE_OSX_ARCHITECTURES STREQUAL "arm64")
     #     add_custom_command( 
     #         TARGET EnvironmentalInstruments 
