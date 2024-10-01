@@ -2,7 +2,6 @@
 #include "PluginEditor.h"
 #include "MovementIn.h"
 #include "SensorToAudio.cpp"
-#include "BinaryData.h"
 
 //==============================================================================
 EnvironmentalInstrumentsAudioProcessor::EnvironmentalInstrumentsAudioProcessor()
@@ -118,13 +117,23 @@ void EnvironmentalInstrumentsAudioProcessor::prepareToPlay (double sampleRate, i
     audioBufferNumSamples = samplesPerBlock;
 
     // Load model
-    if (backend->load(
-        BinaryData::cornellbird_causal_epoch373_0_99_ts, 
-        BinaryData::cornellbird_causal_epoch373_0_99_tsSize
-    ))
-        logMessage("Model load error.");
+    juce::File modelFile = juce::File::getSpecialLocation(juce::File::currentExecutableFile)
+                                .getParentDirectory()
+                                .getParentDirectory()
+                                .getChildFile("Resources/cornellbird_causal_epoch373_0.99.ts");
+
+    if (modelFile.existsAsFile())
+    {
+        if (backend->load(modelFile.getFullPathName().toStdString()))
+            logMessage("Model load error.");
+        else
+            logMessage("Model loaded.");
+    }
     else
-        logMessage("Model loaded.");
+    {
+        logMessage("Model file not found!");
+    }
+    if (!backend->is_loaded()) return;
 
     auto modelParams = backend->get_method_params("decode");
     // Get from model param: in_ratio
@@ -212,6 +221,12 @@ void EnvironmentalInstrumentsAudioProcessor::runBackend()
 void EnvironmentalInstrumentsAudioProcessor::processBlock (juce::AudioBuffer<float>& outBuffer,
                                               juce::MidiBuffer& midiMessages)
 {
+    if (!backend->is_loaded())
+    {
+        outBuffer.clear();
+        return;
+    }
+
     sensorToAudio->startPolling();
 
     juce::ignoreUnused (midiMessages);

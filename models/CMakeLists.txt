@@ -1,2 +1,0 @@
-juce_add_binary_data(EnvironmentalInstrumentsData SOURCES cornellbird_causal_epoch373_0.99.ts)
-

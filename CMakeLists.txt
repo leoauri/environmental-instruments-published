@@ -17,7 +17,7 @@ endif()
 # The top-level CMakeLists.txt file for a project must contain a literal, direct call to the
 # `project()` command. `project()` sets up some helpful variables that describe source/binary
 # directories, and the current project version. This is a standard CMake command.
-project(ENVIRONMENTAL_INSTRUMENTS VERSION 0.1.2)
+project(ENVIRONMENTAL_INSTRUMENTS VERSION 0.1.3)
 
 # For debugging linker commands
 # set(CMAKE_VERBOSE_MAKEFILE ON)
@@ -77,9 +77,25 @@ target_compile_definitions(EnvironmentalInstruments
         PROJECT_VERSION_PATCH=${PROJECT_VERSION_PATCH}
 )
 
-# add NN model(s) directory
-# juce_add_binary_data(EnvironmentalInstrumentsData SOURCES ...)
-add_subdirectory(models)
+# add NN model (bundle model)
+# Copy the model to the VST3 plugin bundle
+file(MAKE_DIRECTORY ${CMAKE_BINARY_DIR}/EnvironmentalInstruments_artefacts/${CMAKE_BUILD_TYPE}/VST3/EnvironmentalInstruments.vst3/Contents/Resources)
+add_custom_command(
+    TARGET EnvironmentalInstruments POST_BUILD
+    COMMAND ${CMAKE_COMMAND} -E copy
+    ${CMAKE_SOURCE_DIR}/models/cornellbird_causal_epoch373_0.99.ts
+    ${CMAKE_BINARY_DIR}/EnvironmentalInstruments_artefacts/${CMAKE_BUILD_TYPE}/VST3/EnvironmentalInstruments.vst3/Contents/Resources/
+    COMMENT "Copying model to VST3 bundle..."
+)
+
+# Copy the model to the Standalone app bundle
+add_custom_command(
+    TARGET EnvironmentalInstruments POST_BUILD
+    COMMAND ${CMAKE_COMMAND} -E copy
+    ${CMAKE_SOURCE_DIR}/models/cornellbird_causal_epoch373_0.99.ts
+    ${CMAKE_BINARY_DIR}/EnvironmentalInstruments_artefacts/${CMAKE_BUILD_TYPE}/Standalone/EnvironmentalInstruments.app/Contents/Resources/
+    COMMENT "Copying model to Standalone app bundle..."
+)
 
 set(CMAKE_POSITION_INDEPENDENT_CODE ON)
 
@@ -124,7 +140,6 @@ message("TORCH_LIBRARIES: ${TORCH_LIBRARIES}")
 
 target_link_libraries(EnvironmentalInstruments
     PRIVATE
-        EnvironmentalInstrumentsData 
         # "${TORCH_LIBRARIES}"
         backend
         juce::juce_audio_utils
