@@ -111,9 +111,9 @@ private:
             // fill 15ms of circular buffer with current sensor values
             // retrieve JoyCon sensor data
             auto [ljc, rjc] = movementIn.getJoyConData();
-            // Convert to floats in range
+            // Convert to range
             std::array<float, 12> fjc;
-            auto tof = [](int16_t val) { return static_cast<float>(val) / 8000.0f; };
+            auto tof = [](float val) { return val / 8000.0f; };
 
             std::transform(&ljc.accelerometer[0], &ljc.accelerometer[0] + 6, fjc.begin(), tof);
             std::transform(&rjc.accelerometer[0], &rjc.accelerometer[0] + 6, fjc.begin() + 6, tof);

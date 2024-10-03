@@ -1,13 +1,13 @@
+#include "Types.h"
 #include "SpinningDial.h"
 #include <juce_gui_basics/juce_gui_basics.h>
 
 #include "JoyConBridge/src/JoyConBridge/JoyCon.h"
-using SensorData = joy_con_bridge::protocol::SensorData;
 
 class MovementDial : public SpinningDial, public juce::Timer
 {
 public:
-    using DataGetter = std::function<SensorData()>;
+    using DataGetter = std::function<SensorDataFloat()>;
 
     MovementDial(DataGetter dg) : dataGetter(std::move(dg))
     {
@@ -19,21 +19,21 @@ public:
         stopTimer();  // Stop the timer when the object is destroyed
     }
 
-    int16_t sumSensorData(SensorData sd)
+    float sumSensorData(SensorDataFloat sd)
     {
-        int16_t* start = &sd.accelerometer[0];
-        int16_t* end = start + 6;
-        return std::accumulate(start, end, int16_t(0));
+        float* start = &sd.accelerometer[0];
+        float* end = start + 6;
+        return std::accumulate(start, end, float(0));
     }
 
     // The timerCallback polls the sensor data and updates the dial
     void timerCallback() override
     {
         // Fetch sensor data from the assigned JoyCon
-        SensorData data = dataGetter();
+        SensorDataFloat data = dataGetter();
 
         // Update the angle based on sensor data
-        float newAngle = static_cast<float>(sumSensorData(data)) / 8000.0f;
+        float newAngle = sumSensorData(data) / 8000.0f;
 
         // Update the dial's angle
         setAngle(newAngle);

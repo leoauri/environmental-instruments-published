@@ -94,17 +94,36 @@ void MovementIn::pollForMovementData() {
     }
 }
 
-std::pair<SensorData, SensorData> MovementIn::getJoyConData() {
-    std::lock_guard<std::mutex> lock(dataMutex);
-    return std::make_pair(leftJoyConData, rightJoyConData);
+SensorDataFloat MovementIn::calibrateSensorData(const SensorData& data, const Calib& calib)
+{
+    SensorDataFloat result;
+
+    // Apply calibration for accelerometer
+    result.accelerometer[0] = (data.accelerometer[0] - calib.accel.x.offset) * calib.accel.x.coeff;
+    result.accelerometer[1] = (data.accelerometer[1] - calib.accel.y.offset) * calib.accel.y.coeff;
+    result.accelerometer[2] = (data.accelerometer[2] - calib.accel.z.offset) * calib.accel.z.coeff;
+
+    // Apply calibration for gyroscope
+    result.gyroscope[0] = (data.gyroscope[0] - calib.gyro.x.offset) * calib.gyro.x.coeff;
+    result.gyroscope[1] = (data.gyroscope[1] - calib.gyro.y.offset) * calib.gyro.y.coeff;
+    result.gyroscope[2] = (data.gyroscope[2] - calib.gyro.z.offset) * calib.gyro.z.coeff;
+
+    return result;
 }
 
-SensorData MovementIn::getLeftJoyConData() {
-    std::lock_guard<std::mutex> lock(dataMutex);
-    return leftJoyConData;
+// SensorDataFloat MovementIn::zeroSensorData(const SensorDataFloat& data)
+// {}
+
+std::pair<SensorDataFloat, SensorDataFloat> MovementIn::getJoyConData() {
+    return std::make_pair(getLeftJoyConData(), getRightJoyConData());
 }
 
-SensorData MovementIn::getRightJoyConData() {
+SensorDataFloat MovementIn::getLeftJoyConData() {
     std::lock_guard<std::mutex> lock(dataMutex);
-    return rightJoyConData;
+    return calibrateSensorData(leftJoyConData, calibL);
+}
+
+SensorDataFloat MovementIn::getRightJoyConData() {
+    std::lock_guard<std::mutex> lock(dataMutex);
+    return calibrateSensorData(rightJoyConData, calibR);
 }

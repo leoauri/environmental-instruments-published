@@ -3,6 +3,8 @@
 // Forward declare EnvironmentalInstrumentsAudioProcessor
 class EnvironmentalInstrumentsAudioProcessor;
 
+#include "Types.h"
+
 #include "JoyConBridge/src/JoyConBridge/JoyCon.h"
 #include "JoyConBridge/src/JoyConBridge/protocol.h"
 using JoyCon = joy_con_bridge::JoyCon;
@@ -22,9 +24,9 @@ public:
     void startPolling();
     void stopPolling();
     
-    std::pair<SensorData, SensorData> getJoyConData();
-    SensorData getLeftJoyConData();
-    SensorData getRightJoyConData();
+    std::pair<SensorDataFloat, SensorDataFloat> getJoyConData();
+    SensorDataFloat getLeftJoyConData();
+    SensorDataFloat getRightJoyConData();
 
 private:
     void connectJoyCon();
@@ -38,6 +40,40 @@ private:
 
     void pollForJoyCons();  // Handle JoyCon connection
     void pollForMovementData();  // Handle real-time JoyCon data polling
+
+    struct AxisCalibration {
+        const float coeff;
+        const int16_t offset;
+    };
+    struct Calib {
+        const struct {
+            AxisCalibration x;
+            AxisCalibration y;
+            AxisCalibration z;
+        } accel;
+        const struct {
+            AxisCalibration x;
+            AxisCalibration y;
+            AxisCalibration z;
+        } gyro;
+    };
+
+    const Calib calibL = {
+        { {1.0f, 162}, {1.0f, -197}, {1.0f, 356} },  // accel
+        { {0.8719269644603848f, -18}, {0.8719269644603848f, 12}, {0.8719269644603848f, 17} }  // gyro
+    };
+
+    const Calib calibR = {
+        { {1.0f, -78}, {1.0f, -53}, {1.0f, 306} },  // accel
+        { {0.8719269644603848f, 0}, {0.8719269644603848f, -11}, {0.8719269644603848f, 44} }  // gyro
+    };
+
+    // const struct {
+    //     SensorDataFloat accel{}
+    // } zeroDataL;
+
+    SensorDataFloat calibrateSensorData(const SensorData& data, const Calib& calib);
+    // SensorDataFloat zeroSensorData(const SensorDataFloat& data);
 
     SensorData leftJoyConData = {};
     SensorData rightJoyConData = {};
