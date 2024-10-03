@@ -68,12 +68,17 @@ private:
         { {0.8719269644603848f, 0}, {0.8719269644603848f, -11}, {0.8719269644603848f, 44} }  // gyro
     };
 
-    // const struct {
-    //     SensorDataFloat accel{}
-    // } zeroDataL;
+    const SensorDataFloat zeroL = {
+        {167, 197, 3810},
+        {20.05432018258885f, -10.463123573524618f, 46.21212911640039f}
+    };
+
+    const SensorDataFloat zeroR = {
+        {260.5, 30, -4311},
+        {0.0f, 9.591196609064232f, -38.36478643625693f}
+    };
 
     SensorDataFloat calibrateSensorData(const SensorData& data, const Calib& calib);
-    // SensorDataFloat zeroSensorData(const SensorDataFloat& data);
 
     SensorData leftJoyConData = {};
     SensorData rightJoyConData = {};

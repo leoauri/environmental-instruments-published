@@ -111,19 +111,16 @@ SensorDataFloat MovementIn::calibrateSensorData(const SensorData& data, const Ca
     return result;
 }
 
-// SensorDataFloat MovementIn::zeroSensorData(const SensorDataFloat& data)
-// {}
-
 std::pair<SensorDataFloat, SensorDataFloat> MovementIn::getJoyConData() {
     return std::make_pair(getLeftJoyConData(), getRightJoyConData());
 }
 
 SensorDataFloat MovementIn::getLeftJoyConData() {
     std::lock_guard<std::mutex> lock(dataMutex);
-    return calibrateSensorData(leftJoyConData, calibL);
+    return calibrateSensorData(leftJoyConData, calibL) - zeroL;
 }
 
 SensorDataFloat MovementIn::getRightJoyConData() {
     std::lock_guard<std::mutex> lock(dataMutex);
-    return calibrateSensorData(rightJoyConData, calibR);
+    return calibrateSensorData(rightJoyConData, calibR) - zeroR;
 }
