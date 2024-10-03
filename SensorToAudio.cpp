@@ -8,6 +8,7 @@
 
 #include "MovementIn.h"
 #include "circular_buffer.h"
+#include "GaussianNoise.cpp"
 
 class SensorToAudio
 {
@@ -95,6 +96,8 @@ private:
     int sizeModelWindow;
     static constexpr size_t channels = 16;
 
+    GaussianNoise noise{0.0f, 0.3f};
+
     std::unique_ptr<circular_buffer<float>[]> sensorAudio;
     std::mutex bufferLock;
 
@@ -125,6 +128,10 @@ private:
                 fjc[4], fjc[9], fjc[3],
                 fjc[10], fjc[11], fjc[5],
             };
+
+            // fill last four channels with gaussian noise
+            for (size_t c(12); c < channels; c++)
+                data[c] = noise.generate();
 
             // Calculate how many audio samples should be written in this sensor period
             fractionalSampleProgress += samplesPerSensorSample;
