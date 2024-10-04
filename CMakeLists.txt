@@ -14,10 +14,12 @@ if(CMAKE_BUILD_TYPE STREQUAL "Debug")
     # set(CMAKE_LINKER_FLAGS "${CMAKE_LINKER_FLAGS} -fsanitize=address")
 endif()
 
+set(CMAKE_OSX_DEPLOYMENT_TARGET "14.0" CACHE STRING "Minimum macOS deployment version")
+
 # The top-level CMakeLists.txt file for a project must contain a literal, direct call to the
 # `project()` command. `project()` sets up some helpful variables that describe source/binary
 # directories, and the current project version. This is a standard CMake command.
-project(ENVIRONMENTAL_INSTRUMENTS VERSION 0.2.1)
+project(ENVIRONMENTAL_INSTRUMENTS VERSION 0.2.2)
 
 # For debugging linker commands
 # set(CMAKE_VERBOSE_MAKEFILE ON)
