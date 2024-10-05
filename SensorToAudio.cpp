@@ -86,6 +86,8 @@ public:
         }
     }
 
+    bool muteOutput = true;
+
 private:
     static constexpr int sensorPeriod = 15; // period of sensor polling
     std::thread bufferThread;
@@ -100,6 +102,22 @@ private:
 
     std::unique_ptr<circular_buffer<float>[]> sensorAudio;
     std::mutex bufferLock;
+    void processMuteButton(bool buttonDepressed)
+    {
+        static bool buttonPressed = false;
+        if (!buttonPressed)
+        {
+            if (buttonDepressed)
+            {
+                muteOutput = !muteOutput;
+                buttonPressed = true;
+            }
+        }
+        else
+        {
+            buttonPressed = buttonDepressed;
+        }
+    }
 
     void fillBuffer()
     {
@@ -111,6 +129,8 @@ private:
 
         while (!shouldStop)
         {
+            // send button to mute logic
+            processMuteButton(movementIn.getLeftJoyConButtons().zl);
             // fill 15ms of circular buffer with current sensor values
             // retrieve JoyCon sensor data
             auto [ljc, rjc] = movementIn.getJoyConData();

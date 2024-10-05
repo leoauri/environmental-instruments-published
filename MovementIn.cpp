@@ -69,6 +69,7 @@ void MovementIn::pollForMovementData() {
                 // Lock and update data
                 std::lock_guard<std::mutex> lock(dataMutex);
                 leftJoyConData = leftJoyCon->getRawSensorData();
+                leftJoyConButtons = leftJoyCon->getButtonsState();
             }
             catch (const std::exception& e) {
                 leftJoyCon.reset();
@@ -81,6 +82,7 @@ void MovementIn::pollForMovementData() {
                 // Lock and update data
                 std::lock_guard<std::mutex> lock(dataMutex);
                 rightJoyConData = rightJoyCon->getRawSensorData();
+                rightJoyConButtons = rightJoyCon->getButtonsState();
             }
             catch (const std::exception& e) {
                 rightJoyCon.reset();
@@ -123,4 +125,16 @@ SensorDataFloat MovementIn::getLeftJoyConData() {
 SensorDataFloat MovementIn::getRightJoyConData() {
     std::lock_guard<std::mutex> lock(dataMutex);
     return calibrateSensorData(rightJoyConData, calibR) - zeroR;
+}
+
+ButtonsState MovementIn::getLeftJoyConButtons()
+{
+    std::lock_guard<std::mutex> lock(dataMutex);
+    return leftJoyConButtons;
+}
+
+ButtonsState MovementIn::getRightJoyConButtons()
+{
+    std::lock_guard<std::mutex> lock(dataMutex);
+    return rightJoyConButtons;
 }

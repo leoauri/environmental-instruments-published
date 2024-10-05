@@ -9,6 +9,7 @@ class EnvironmentalInstrumentsAudioProcessor;
 #include "JoyConBridge/src/JoyConBridge/protocol.h"
 using JoyCon = joy_con_bridge::JoyCon;
 using SensorData = joy_con_bridge::protocol::SensorData;
+using ButtonsState = joy_con_bridge::ButtonsState;
 
 #include <memory>
 #include <thread>
@@ -27,6 +28,8 @@ public:
     std::pair<SensorDataFloat, SensorDataFloat> getJoyConData();
     SensorDataFloat getLeftJoyConData();
     SensorDataFloat getRightJoyConData();
+    ButtonsState getLeftJoyConButtons();
+    ButtonsState getRightJoyConButtons();
 
 private:
     void connectJoyCon();
@@ -82,6 +85,8 @@ private:
 
     SensorData leftJoyConData = {};
     SensorData rightJoyConData = {};
+    ButtonsState leftJoyConButtons = {};
+    ButtonsState rightJoyConButtons = {};
     std::mutex dataMutex;
 
     std::atomic<bool> shouldStop{ false };

@@ -257,6 +257,9 @@ void EnvironmentalInstrumentsAudioProcessor::processBlock (juce::AudioBuffer<flo
     // transfer from out circular buffer to audio out buffer
     for (int c(0); c < outBuffer.getNumChannels(); c++)
         outModelBuffer[c].get(outBuffer.getWritePointer(c), audioBufferNumSamples);
+
+    if (sensorToAudio->muteOutput)
+        outBuffer.clear();
 }
 
 //==============================================================================
