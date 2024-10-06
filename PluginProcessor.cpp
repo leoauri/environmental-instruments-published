@@ -5,14 +5,26 @@
 
 //==============================================================================
 EnvironmentalInstrumentsAudioProcessor::EnvironmentalInstrumentsAudioProcessor()
-    : AudioProcessor (BusesProperties()
-                    //    .withInput  ("Input",  juce::AudioChannelSet::mono(), true)
-                       .withOutput ("Output", juce::AudioChannelSet::mono(), true)
-                       ),
-    movementIn(std::make_unique<MovementIn>(*this)),
-    sensorToAudio(std::make_unique<SensorToAudio>(*movementIn)),
-    inputAvailableLock(0), outputAvailableLock(1)
+    : AudioProcessor (
+        BusesProperties().withOutput("Output", juce::AudioChannelSet::stereo(), true)),
+        movementIn(std::make_unique<MovementIn>(*this)),
+        sensorToAudio(std::make_unique<SensorToAudio>(*movementIn)),
+        inputAvailableLock(0), outputAvailableLock(1)
 {
+    // Set up the bus layout for standalone and plugin modes
+    BusesLayout layout;
+    if (wrapperType == AudioProcessor::WrapperType::wrapperType_Standalone)
+    {
+        // Stereo for the standalone
+        layout.outputBuses.add(juce::AudioChannelSet::stereo());
+    }
+    else
+    {
+        // Otherwise, mono output for plugin versions
+        layout.outputBuses.add(juce::AudioChannelSet::mono());
+    }
+    setBusesLayout(layout);
+
     logMessage("Version " + std::to_string(PROJECT_VERSION_MAJOR) + "." 
                           + std::to_string(PROJECT_VERSION_MINOR) + "." 
                           + std::to_string(PROJECT_VERSION_PATCH));
@@ -138,37 +150,28 @@ void EnvironmentalInstrumentsAudioProcessor::prepareToPlay (double sampleRate, i
     auto modelParams = backend->get_method_params("decode");
     // Get from model param: in_ratio
     sizeModelWindow = modelParams[1];
-    
-    int outputChannels = getTotalNumOutputChannels();
 
-    // Check output dimension agrees with model
-    int modelOutputChannels = modelParams[2];
-    if (outputChannels != modelOutputChannels)
-    {
-        throw std::runtime_error("Channel mismatch - plugin outputs: " + 
-                                  std::to_string(outputChannels) + 
-                                  ", model outputs: " + std::to_string(modelOutputChannels));
-    }
+    modelOutputChannels = modelParams[2];
 
-    backend->prepare(outputChannels, "decode");
+    backend->prepare(modelOutputChannels, "decode");
 
     int modelInputDim = modelParams[0];
 
     // Pre-allocate model audio buffers
     sensorAudio.setSize(modelInputDim, sizeModelWindow);
-    modelAudio.setSize(outputChannels, sizeModelWindow);
+    modelAudio.setSize(modelOutputChannels, sizeModelWindow);
     // This will be transferred to audio out when model runs, so shouldn't contain garbage
     modelAudio.clear();
 
     // initialize model out buffer
-    outModelBuffer = std::make_unique<circular_buffer<float>[]>(outputChannels);
-    for (int c(0); c < outputChannels; c++)
+    outModelBuffer = std::make_unique<circular_buffer<float>[]>(modelOutputChannels);
+    for (int c(0); c < modelOutputChannels; c++)
         // TODO: make sure buffer is big enough to store model window and audio buffer plus some
         outModelBuffer[c].initialize(sizeModelWindow * 2);
 
     // Pre-allocate pointer vectors with number of channels
     inBuffersPts.reserve(modelInputDim);
-    outBuffersPts.reserve(outputChannels);
+    outBuffersPts.reserve(modelOutputChannels);
     inBuffersPts.clear();
     outBuffersPts.clear();
 
@@ -177,7 +180,7 @@ void EnvironmentalInstrumentsAudioProcessor::prepareToPlay (double sampleRate, i
     {
         inBuffersPts.push_back(const_cast<float*>(sensorAudio.getReadPointer(c)));
     }
-    for (int c = 0; c < outputChannels; ++c)
+    for (int c = 0; c < modelOutputChannels; ++c)
     {
         outBuffersPts.push_back(modelAudio.getWritePointer(c));
     }
@@ -232,7 +235,7 @@ void EnvironmentalInstrumentsAudioProcessor::processBlock (juce::AudioBuffer<flo
     juce::ignoreUnused (midiMessages);
     juce::ScopedNoDenormals noDenormals;
 
-    // TODO: if not running audio, check if buffer is sufficient, 
+    // if not running audio, check if buffer is sufficient, 
     // shave to right size (throw away stale samples), start audio
     if (!runAudio && sensorToAudio->size() >= sizeModelWindow)
     {
@@ -247,7 +250,7 @@ void EnvironmentalInstrumentsAudioProcessor::processBlock (juce::AudioBuffer<flo
         sensorToAudio->readBuffer(sensorAudio, sizeModelWindow);
 
         // transfer from model out buffer to out circular buffer
-        for (int c(0); c < outBuffer.getNumChannels(); c++)
+        for (int c(0); c < modelOutputChannels; c++)
             outModelBuffer[c].put(modelAudio.getReadPointer(c), sizeModelWindow);
 
         // signal backend thread to process
@@ -256,7 +259,13 @@ void EnvironmentalInstrumentsAudioProcessor::processBlock (juce::AudioBuffer<flo
 
     // transfer from out circular buffer to audio out buffer
     for (int c(0); c < outBuffer.getNumChannels(); c++)
-        outModelBuffer[c].get(outBuffer.getWritePointer(c), audioBufferNumSamples);
+    {
+        // TODO: check if our output channel is greater than channels supplied by model output
+        if (c >= modelOutputChannels)
+            outBuffer.copyFrom(c, 0, outBuffer, c - 1, 0, audioBufferNumSamples);
+        else
+            outModelBuffer[c].get(outBuffer.getWritePointer(c), audioBufferNumSamples);
+    }
 
     if (sensorToAudio->muteOutput)
         outBuffer.clear();
