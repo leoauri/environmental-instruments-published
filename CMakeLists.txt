@@ -149,11 +149,11 @@ if (MSVC)
                      $<TARGET_FILE_DIR:example-app>)
 endif (MSVC)
 
-# Add include directories for the backend library
-add_subdirectory(${CMAKE_SOURCE_DIR}/nn_tilde/src/backend)
+# Include backend
+add_subdirectory(${CMAKE_SOURCE_DIR}/backend)
 target_include_directories(EnvironmentalInstruments
     PRIVATE
-        ${CMAKE_SOURCE_DIR}/nn_tilde/src/backend
+        ${CMAKE_SOURCE_DIR}/backend
 )
 
 add_subdirectory(JoyConBridge/src/JoyConBridge)
