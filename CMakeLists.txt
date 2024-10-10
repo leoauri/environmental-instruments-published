@@ -124,9 +124,6 @@ endif()
 # Include pytorch
 # include MKL on MacOS x86 builds
 if(CMAKE_OSX_ARCHITECTURES MATCHES "x86_64")
-    # set(MKL_INCLUDE_DIR "${CMAKE_SOURCE_DIR}/deps/x86_64/oneapi/mkl/latest/include")
-    # set(MKL_LIBRARY_DIR "${CMAKE_SOURCE_DIR}/deps/x86_64/oneapi/mkl/latest/lib")
-    # set(MKL_LIBRARIES "${CMAKE_SOURCE_DIR}/deps/x86_64/oneapi/mkl/latest/lib")
     # get MKL 2023.2.2 from Intel website
     # comment the line target_link_libraries(caffe2::mkl INTERFACE ${MKL_LIBRARIES}) from deps/x86_64/libtorch/share/cmake/Caffe2/public/mkl.cmake
     list(APPEND CMAKE_PREFIX_PATH "${CMAKE_SOURCE_DIR}/deps/x86_64/oneapi/mkl/latest")
