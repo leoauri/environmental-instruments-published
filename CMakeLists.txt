@@ -7,6 +7,16 @@
 
 cmake_minimum_required(VERSION 3.22)
 
+function(print_matching_variables pattern)
+    get_cmake_property(variable_names VARIABLES)
+    message(STATUS "Variables matching ${pattern}:")
+    foreach(variable_name ${variable_names})
+        if (${variable_name} MATCHES "${pattern}")
+            message(STATUS "${variable_name} = ${${variable_name}}")
+        endif()
+    endforeach()
+endfunction()
+
 if(CMAKE_BUILD_TYPE STREQUAL "Debug")
     # enable AddressSanitizer to detect memory issues
     # mainly useful for debugging segmentation faults during compilation
@@ -14,12 +24,12 @@ if(CMAKE_BUILD_TYPE STREQUAL "Debug")
     # set(CMAKE_LINKER_FLAGS "${CMAKE_LINKER_FLAGS} -fsanitize=address")
 endif()
 
-set(CMAKE_OSX_DEPLOYMENT_TARGET "14.0" CACHE STRING "Minimum macOS deployment version")
+set(CMAKE_OSX_DEPLOYMENT_TARGET "12.7" CACHE STRING "Minimum macOS deployment version")
 
 # The top-level CMakeLists.txt file for a project must contain a literal, direct call to the
 # `project()` command. `project()` sets up some helpful variables that describe source/binary
 # directories, and the current project version. This is a standard CMake command.
-project(ENVIRONMENTAL_INSTRUMENTS VERSION 1.0.0)
+project(ENVIRONMENTAL_INSTRUMENTS VERSION 1.0.1)
 
 # For debugging linker commands
 # set(CMAKE_VERBOSE_MAKEFILE ON)
@@ -112,7 +122,20 @@ if (APPLE)
 endif()
 
 # Include pytorch
-set(CMAKE_PREFIX_PATH "${CMAKE_SOURCE_DIR}/libtorch")
+# include MKL on MacOS x86 builds
+if(CMAKE_OSX_ARCHITECTURES MATCHES "x86_64")
+    # set(MKL_INCLUDE_DIR "${CMAKE_SOURCE_DIR}/deps/x86_64/oneapi/mkl/latest/include")
+    # set(MKL_LIBRARY_DIR "${CMAKE_SOURCE_DIR}/deps/x86_64/oneapi/mkl/latest/lib")
+    # set(MKL_LIBRARIES "${CMAKE_SOURCE_DIR}/deps/x86_64/oneapi/mkl/latest/lib")
+    # get MKL 2023.2.2 from Intel website
+    # comment the line target_link_libraries(caffe2::mkl INTERFACE ${MKL_LIBRARIES}) from deps/x86_64/libtorch/share/cmake/Caffe2/public/mkl.cmake
+    list(APPEND CMAKE_PREFIX_PATH "${CMAKE_SOURCE_DIR}/deps/x86_64/oneapi/mkl/latest")
+endif()
+
+list(APPEND CMAKE_PREFIX_PATH "${CMAKE_SOURCE_DIR}/deps/${CMAKE_OSX_ARCHITECTURES}/libtorch")
+
+message(STATUS "CMAKE_PREFIX_PATH: ${CMAKE_PREFIX_PATH}")
+
 find_package(Torch REQUIRED)
 set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} ${TORCH_CXX_FLAGS}")
 
