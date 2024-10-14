@@ -8,8 +8,7 @@ EnvironmentalInstrumentsAudioProcessor::EnvironmentalInstrumentsAudioProcessor()
     : AudioProcessor (
         BusesProperties().withOutput("Output", juce::AudioChannelSet::stereo(), true)),
         movementIn(std::make_unique<MovementIn>(*this)),
-        sensorToAudio(std::make_unique<SensorToAudio>(*movementIn)),
-        inputAvailableLock(0), outputAvailableLock(1)
+        sensorToAudio(std::make_unique<SensorToAudio>(*movementIn))
 {
     // Set up the bus layout for standalone and plugin modes
     BusesLayout layout;
@@ -148,45 +147,47 @@ void EnvironmentalInstrumentsAudioProcessor::prepareToPlay (double sampleRate, i
     if (!backend->is_loaded()) return;
 
     auto modelParams = backend->get_method_params("decode");
-    // Get from model param: in_ratio
+    // Get from model params
     sizeModelWindow = modelParams[1];
-
     modelOutputChannels = modelParams[2];
-
     backend->prepare(modelOutputChannels, "decode");
 
     int modelInputDim = modelParams[0];
 
-    // Pre-allocate model audio buffers
-    sensorAudio.setSize(modelInputDim, sizeModelWindow);
-    modelAudio.setSize(modelOutputChannels, sizeModelWindow);
+    // size of buffers 
+    // - input ceiling(audioBufferNumSamples/sizeModelWindow)
+    // - output ceiling(audioBufferNumSamples/sizeModelWindow) * sizeModelWindow
+    // Pre-allocate model in/out buffers
+    int bs = (audioBufferNumSamples + sizeModelWindow - 1) / sizeModelWindow;
+    modelInput.setSize(modelInputDim, bs);
+    modelOutput.setSize(modelOutputChannels, bs * sizeModelWindow);
     // This will be transferred to audio out when model runs, so shouldn't contain garbage
-    modelAudio.clear();
+    modelOutput.clear();
 
     // initialize model out buffer
-    outModelBuffer = std::make_unique<circular_buffer<float>[]>(modelOutputChannels);
+    modelOutputBuffer = std::make_unique<circular_buffer<float>[]>(modelOutputChannels);
     for (int c(0); c < modelOutputChannels; c++)
-        // TODO: make sure buffer is big enough to store model window and audio buffer plus some
-        outModelBuffer[c].initialize(sizeModelWindow * 2);
+        // make sure buffer is big enough to store model window and audio buffer plus some (to allow for audio callback jitter)
+        modelOutputBuffer[c].initialize(bs * sizeModelWindow * 2);
 
     // Pre-allocate pointer vectors with number of channels
-    inBuffersPts.reserve(modelInputDim);
-    outBuffersPts.reserve(modelOutputChannels);
-    inBuffersPts.clear();
-    outBuffersPts.clear();
+    modelInputPts.reserve(modelInputDim);
+    modelOutputPts.reserve(modelOutputChannels);
+    modelInputPts.clear();
+    modelOutputPts.clear();
 
     // Fill with pointers to model buffers
     for (int c = 0; c < modelInputDim; ++c)
     {
-        inBuffersPts.push_back(const_cast<float*>(sensorAudio.getReadPointer(c)));
+        modelInputPts.push_back(const_cast<float*>(modelInput.getReadPointer(c)));
     }
     for (int c = 0; c < modelOutputChannels; ++c)
     {
-        outBuffersPts.push_back(modelAudio.getWritePointer(c));
+        modelOutputPts.push_back(modelOutput.getWritePointer(c));
     }
 
     // prepare to fill circular buffer with sensor data
-    sensorToAudio->prepareToPlay(sampleRate, sizeModelWindow);
+    sensorToAudio->prepareToPlay(sampleRate, sizeModelWindow, audioBufferNumSamples);
     runAudio = false;
 
     shouldStopBackend = false;
@@ -194,6 +195,8 @@ void EnvironmentalInstrumentsAudioProcessor::prepareToPlay (double sampleRate, i
         &EnvironmentalInstrumentsAudioProcessor::runBackend, 
         this
     );
+
+    sensorToAudio->startPolling();
 }
 
 void EnvironmentalInstrumentsAudioProcessor::releaseResources()
@@ -211,64 +214,74 @@ void EnvironmentalInstrumentsAudioProcessor::releaseResources()
 // run backend loop
 void EnvironmentalInstrumentsAudioProcessor::runBackend()
 {
+    int samplesRead;
     while (!shouldStopBackend)
     {
-        if (inputAvailableLock.try_acquire_for(std::chrono::milliseconds(200)))
         {
-            backend->perform(inBuffersPts, outBuffersPts, sizeModelWindow, "decode", 1);
-            outputAvailableLock.release();
+            std::unique_lock<std::mutex> lock(sensorToAudio->bufferLock);
+            // if no data available, wait for signal
+            if (sensorToAudio->empty())
+                sensorToAudio->dataAvailable.wait(lock, [&] {
+                    return !sensorToAudio->empty() || shouldStopBackend;
+                });
+            // TODO: Make sure this can end in any order of destruction
+            if (shouldStopBackend) 
+            {
+                lock.unlock();
+                return;
+            }
+
+            // transfer data to model input buffer, release lock
+            sensorToAudio->flushBuffer(modelInput, samplesRead);
         }
+        backend->perform(modelInputPts, modelOutputPts, samplesRead, "decode", 1);
+
+        // transfer from model out buffer to out circular buffer
+        // needs to be thread-safe
+        std::lock_guard<std::mutex> lock(mobLock);
+        for (int c(0); c < modelOutputChannels; c++)
+            modelOutputBuffer[c].put(modelOutput.getReadPointer(c), samplesRead * sizeModelWindow);
     }
 }
 
 void EnvironmentalInstrumentsAudioProcessor::processBlock (juce::AudioBuffer<float>& outBuffer,
                                               juce::MidiBuffer& midiMessages)
 {
+    juce::ignoreUnused (midiMessages);
+    juce::ScopedNoDenormals noDenormals;
+
     if (!backend->is_loaded())
     {
         outBuffer.clear();
         return;
     }
 
-    sensorToAudio->startPolling();
-
-    juce::ignoreUnused (midiMessages);
-    juce::ScopedNoDenormals noDenormals;
-
-    // if not running audio, check if buffer is sufficient, 
-    // shave to right size (throw away stale samples), start audio
-    if (!runAudio && sensorToAudio->size() >= sizeModelWindow)
     {
-        sensorToAudio->shave(sizeModelWindow);
-        runAudio = true;
+        std::lock_guard<std::mutex> lock(mobLock);
+        mobAvailable = modelOutputBuffer[0].size();
+        // wait until circular buffer can fill audio buffer to start consuming
+        if (!runAudio)
+        {
+            if (mobAvailable >= audioBufferNumSamples)
+                runAudio = true;
+        }
+        if (runAudio)
+        {
+            // transfer from out circular buffer to audio out buffer
+            for (int c(0); c < outBuffer.getNumChannels(); c++)
+            {
+                // check if our output channel is greater than channels supplied by model output
+                if (c >= modelOutputChannels)
+                    // copy last channel supplied by model into all remaining channels
+                    outBuffer.copyFrom(c, 0, outBuffer, c - 1, 0, audioBufferNumSamples);
+                else
+                    modelOutputBuffer[c].get(outBuffer.getWritePointer(c), audioBufferNumSamples);
+            }
+            // if buffer runs out, sensorToAudio has stopped supplying, so wait again
+            if (mobAvailable < audioBufferNumSamples)
+                runAudio = false;
+        }
     }
-
-    if (runAudio && sensorToAudio->size() >= sizeModelWindow && outputAvailableLock.try_acquire())
-    // if (outputAvailableLock.try_acquire())
-    {
-        // fetch sensor data from SensorToAudio. This is the model input buffer
-        sensorToAudio->readBuffer(sensorAudio, sizeModelWindow);
-
-        // transfer from model out buffer to out circular buffer
-        for (int c(0); c < modelOutputChannels; c++)
-            outModelBuffer[c].put(modelAudio.getReadPointer(c), sizeModelWindow);
-
-        // signal backend thread to process
-        inputAvailableLock.release();
-    }
-
-    // transfer from out circular buffer to audio out buffer
-    for (int c(0); c < outBuffer.getNumChannels(); c++)
-    {
-        // TODO: check if our output channel is greater than channels supplied by model output
-        if (c >= modelOutputChannels)
-            outBuffer.copyFrom(c, 0, outBuffer, c - 1, 0, audioBufferNumSamples);
-        else
-            outModelBuffer[c].get(outBuffer.getWritePointer(c), audioBufferNumSamples);
-    }
-
-    if (sensorToAudio->muteOutput)
-        outBuffer.clear();
 }
 
 //==============================================================================

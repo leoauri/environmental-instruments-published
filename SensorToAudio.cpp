@@ -3,6 +3,9 @@
 #include <array>
 #include <cmath>
 #include <algorithm>
+#include <condition_variable>
+#include <mutex>
+#include <atomic>
 
 #include <juce_audio_basics/juce_audio_basics.h>
 
@@ -19,7 +22,17 @@ public:
     ~SensorToAudio()
     {
         stopPolling();
+        // In case the thread is sleeping, waiting for data, wake them up
+        // TODO: make sure this can end in any order of execution
+        dataAvailable.notify_one();
     }
+
+    // For signalling the backend of data availability
+    // std::mutex dataMutex;
+    std::condition_variable dataAvailable;
+    // std::atomic<bool> dataAvailableFlag{false};
+
+    std::mutex bufferLock;
 
     void startPolling()
     {
@@ -37,19 +50,46 @@ public:
             bufferThread.join();  // Ensure the thread is joined before exiting
     }
 
-    void prepareToPlay(double sr, int smw)
+    void prepareToPlay(double sr, int smw, int abns)
     {
         sampleRate = sr;
         sizeModelWindow = smw;
+        audioBufferNumSamples = abns;
 
         // allocate cirtcular buffers, set freezing mode
-        sensorAudio = std::make_unique<circular_buffer<float>[]>(channels);
+        sensorDataBuffer = std::make_unique<circular_buffer<float>[]>(channels);
         for (size_t c(0); c < channels; c++)
             {
-                // TODO: make sure this is big enough for model window or audio buffer plus some
-                sensorAudio[c].initialize(sizeModelWindow * 2);
-                sensorAudio[c].freezing = true;
+                // initialize to length of ceiling(audioBufferNumSamples/sizeModelWindow)
+                // integer arithmetic: (numerator + denominator - 1) / denominator
+                sensorDataBuffer[c].initialize((audioBufferNumSamples + sizeModelWindow - 1) / sizeModelWindow);
+                sensorDataBuffer[c].freezing = true;
             }
+    }
+
+    // TODO: encapsulate this, perhaps a public "sleep until data available" function
+    void flushBuffer(juce::AudioBuffer<float>& audioBuffer, int& samplesRead)
+    {
+        // no lock, needs external locking to be safe
+        // std::lock_guard<std::mutex> lock(bufferLock);
+        samplesRead = sensorDataBuffer[0].size();
+        for (size_t c(0); c < channels; c++)
+        {
+            float* cPtr = audioBuffer.getWritePointer(c);
+            sensorDataBuffer[c].get(cPtr, samplesRead);
+        }
+    }
+
+    // TODO: encapsulate this, perhaps a public "sleep until data available" function
+    bool empty()
+    {
+        if (sensorDataBuffer)
+        {
+            // no lock, needs external locking to be safe
+            // std::lock_guard<std::mutex> lock(bufferLock);
+            return sensorDataBuffer[0].empty();
+        }
+        return 0;
     }
 
     void readBuffer(juce::AudioBuffer<float>& audioBuffer, int numSamples)
@@ -58,50 +98,46 @@ public:
         for (size_t c(0); c < channels; c++)
         {
             float* cPtr = audioBuffer.getWritePointer(c);
-            sensorAudio[c].get(cPtr, numSamples);
+            sensorDataBuffer[c].get(cPtr, numSamples);
         }
     }
 
     bool full()
     {
-        if (sensorAudio)
-            return sensorAudio[0].full();
-        return false;
-    }
-
-    size_t size()
-    {
-        if (sensorAudio)
-            return sensorAudio[0].size();
+        if (sensorDataBuffer)
+        {
+            std::lock_guard<std::mutex> lock(bufferLock);
+            return sensorDataBuffer[0].full();
+        }
         return 0;
     }
 
     void shave(size_t newSize)
     {
-        if (sensorAudio)
+        if (sensorDataBuffer)
         {
             std::lock_guard<std::mutex> lock(bufferLock);
             for (size_t c(0); c < channels; c++)
-                sensorAudio[c].shave(newSize);
+                sensorDataBuffer[c].shave(newSize);
         }
     }
 
     bool muteOutput = true;
 
 private:
-    static constexpr int sensorPeriod = 15; // period of sensor polling
     std::thread bufferThread;
     std::atomic<bool> shouldStop{false};
 
     MovementIn& movementIn;
     double sampleRate;
     int sizeModelWindow;
+    int audioBufferNumSamples;
     static constexpr size_t channels = 16;
 
     GaussianNoise noise{0.0f, 0.3f};
 
-    std::unique_ptr<circular_buffer<float>[]> sensorAudio;
-    std::mutex bufferLock;
+    std::unique_ptr<circular_buffer<float>[]> sensorDataBuffer;
+
     void processMuteButton(bool buttonDepressed)
     {
         static bool buttonPressed = false;
@@ -119,53 +155,56 @@ private:
         }
     }
 
+    inline void sampleData()
+    {
+        // sample current sensor values to circular buffer
+        // retrieve JoyCon sensor data
+        auto [ljc, rjc] = movementIn.getJoyConData();
+        // Convert to range
+        std::array<float, 12> fjc;
+        auto tof = [](float val) { return val / 8000.0f; };
+
+        std::transform(&ljc.accelerometer[0], &ljc.accelerometer[0] + 6, fjc.begin(), tof);
+        std::transform(&rjc.accelerometer[0], &rjc.accelerometer[0] + 6, fjc.begin() + 6, tof);
+
+        // Construct sensor data array
+        std::array<float, channels> data = {
+            fjc[0], fjc[1], fjc[2],
+            fjc[6], fjc[7], fjc[8],
+            fjc[4], fjc[9], fjc[3],
+            fjc[10], fjc[11], fjc[5],
+        };
+
+        // fill last four channels with gaussian noise
+        for (size_t c(12); c < channels; c++)
+            data[c] = noise.generate();
+
+        // write to circular buffers
+        {
+            std::lock_guard<std::mutex> lock(bufferLock);
+            for (size_t c(0); c < channels; c++)
+            {
+                sensorDataBuffer[c].put(data[c]);
+            }
+        }
+        dataAvailable.notify_one();  // Wake up the backend thread
+    }
+
     void fillBuffer()
     {
-        const auto pollingInterval = std::chrono::milliseconds(sensorPeriod);
+        // time this so that one data point per model window is sampled
+        // NOTE: if this drifts, we could have a buffer of polling times produced by the audio callback
+        const auto pollingInterval = std::chrono::duration<double>(sizeModelWindow / sampleRate);
         auto nextTime = std::chrono::steady_clock::now() + pollingInterval;
-
-        double samplesPerSensorSample = (sampleRate * sensorPeriod) / 1000.0;
-        double fractionalSampleProgress = 0.0;
 
         while (!shouldStop)
         {
             // send button to mute logic
             processMuteButton(movementIn.getLeftJoyConButtons().zl);
-            // fill 15ms of circular buffer with current sensor values
-            // retrieve JoyCon sensor data
-            auto [ljc, rjc] = movementIn.getJoyConData();
-            // Convert to range
-            std::array<float, 12> fjc;
-            auto tof = [](float val) { return val / 8000.0f; };
 
-            std::transform(&ljc.accelerometer[0], &ljc.accelerometer[0] + 6, fjc.begin(), tof);
-            std::transform(&rjc.accelerometer[0], &rjc.accelerometer[0] + 6, fjc.begin() + 6, tof);
-
-            // Construct sensor data array
-            std::array<float, channels> data = {
-                fjc[0], fjc[1], fjc[2],
-                fjc[6], fjc[7], fjc[8],
-                fjc[4], fjc[9], fjc[3],
-                fjc[10], fjc[11], fjc[5],
-            };
-
-            // fill last four channels with gaussian noise
-            for (size_t c(12); c < channels; c++)
-                data[c] = noise.generate();
-
-            // Calculate how many audio samples should be written in this sensor period
-            fractionalSampleProgress += samplesPerSensorSample;
-            int samplesToWrite = static_cast<int>(std::ceil(fractionalSampleProgress));  // Round up
-            fractionalSampleProgress -= samplesToWrite; // Keep the fractional part for the next loop
-
-            // write to circular buffers
-            {
-                std::lock_guard<std::mutex> lock(bufferLock);
-                for (size_t c(0); c < channels; c++)
-                {
-                    sensorAudio[c].put_repeat(data[c], samplesToWrite);
-                }
-            }
+            // handle muting
+            if (!muteOutput)
+                sampleData();
 
             std::this_thread::sleep_until(nextTime);
             nextTime += pollingInterval;

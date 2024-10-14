@@ -77,19 +77,20 @@ private:
 
     juce::CriticalSection logLock;
 
-    juce::AudioBuffer<float> sensorAudio;
-    juce::AudioBuffer<float> modelAudio;
+    juce::AudioBuffer<float> modelInput;
+    juce::AudioBuffer<float> modelOutput;
+    std::vector<float*> modelInputPts;
+    std::vector<float*> modelOutputPts;
 
-    std::vector<float*> inBuffersPts;
-    std::vector<float*> outBuffersPts;
     int audioBufferNumSamples;
     int sizeModelWindow;
     int modelOutputChannels;
     bool runAudio;
 
-    std::unique_ptr<circular_buffer<float>[]> outModelBuffer;
+    size_t mobAvailable;
+    std::mutex mobLock;
+    std::unique_ptr<circular_buffer<float>[]> modelOutputBuffer;
 
-    std::binary_semaphore inputAvailableLock, outputAvailableLock;
     std::unique_ptr<std::thread> backendThread;
     void runBackend();
     bool shouldStopBackend;

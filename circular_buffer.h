@@ -11,6 +11,7 @@ public:
   bool empty();
   bool full();
   void put(const T *input_array, int N);
+  void put(const T& value);
   void put_repeat(const T& value, int N);
   void get(T *output_array, int N);
   void reset();
@@ -61,6 +62,19 @@ void circular_buffer<T>::put(const T *input_array, int N) {
       _tail = (_tail + 1) % _max_size;
     _full = _head == _tail;
   }
+}
+
+template <class T>
+inline void circular_buffer<T>::put(const T &value)
+{
+  if (!_max_size)
+    return;
+
+  _buffer[_head] = value;
+  _head = (_head + 1) % _max_size;
+  if (_full)
+    _tail = (_tail + 1) % _max_size;
+  _full = _head == _tail;
 }
 
 template <class T>

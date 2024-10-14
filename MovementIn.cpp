@@ -57,6 +57,7 @@ void MovementIn::connectJoyCon() {
     processorRef.updateJoyConConnectionStatus(static_cast<bool>(leftJoyCon), static_cast<bool>(rightJoyCon));
 }
 
+// TODO: poll L and R in seperate threads
 void MovementIn::pollForMovementData() {
     const auto pollingInterval = std::chrono::milliseconds(15);
     auto nextTime = std::chrono::steady_clock::now();

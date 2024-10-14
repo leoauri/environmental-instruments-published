@@ -21,13 +21,11 @@ Backend::Backend()
 }
 
 void Backend::perform(std::vector<float *> in_buffer,
-                      std::vector<float *> out_buffer, int n_vec,
+                      std::vector<float *> out_buffer, int n_in,
                       std::string method, int n_batches) {
   c10::InferenceMode guard;
 
   auto params = get_method_params(method);
-  // std::cout << "in_buffer length : " << in_buffer.size() << std::endl;
-  // std::cout << "out_buffer length : " << out_buffer.size() << std::endl;
 
   if (!params.size())
     return;
@@ -37,69 +35,31 @@ void Backend::perform(std::vector<float *> in_buffer,
   auto out_dim = params[2];
   auto out_ratio = params[3];
 
-  // std::cout << "in_dim: " << in_dim << ", in_ratio: " << in_ratio
-  //         << ", out_dim: " << out_dim << ", out_ratio: " << out_ratio << std::endl;
-
   if (!m_loaded)
     return;
 
   // COPY BUFFER INTO A TENSOR
   std::vector<at::Tensor> tensor_in;
-  // for (auto buf : in_buffer)
   for (int i(0); i < in_buffer.size(); i++) {
-    tensor_in.push_back(torch::from_blob(in_buffer[i], {1, 1, n_vec}));
+    tensor_in.push_back(torch::from_blob(in_buffer[i], {1, 1, n_in}));
     // std::cout << i << " : " << tensor_in[i].min().item<float>() << std::endl;
   }
 
   auto cat_tensor_in = torch::cat(tensor_in, 1);
-
-  // pad tensor to be broadcastable with in_ratio
-  int tensor_in_size = cat_tensor_in.size(-1);
-  int ciel_mult = ((tensor_in_size + in_ratio - 1) / in_ratio) * in_ratio;
-  int pad = ciel_mult - tensor_in_size;
-  // std::cout << pad << std::endl;
-  try {
-    cat_tensor_in = F::pad(cat_tensor_in, F::PadFuncOptions({0, pad}));
-
-    cat_tensor_in = cat_tensor_in.reshape({in_dim, n_batches, -1, in_ratio});
-
-    // select slice for input
-    cat_tensor_in = cat_tensor_in.select(-1, in_cursor);
-
-    // trim end when padding included
-    cat_tensor_in = cat_tensor_in.index(
-      {
-        "...", 
-        TI::Slice(0, (tensor_in_size - in_cursor + in_ratio - 1) / in_ratio)
-      }
-    );
-    // std::cout << "Tensor in size: " << cat_tensor_in.size(-1) << std::endl;
-
-    // move cursor
-    in_cursor += ciel_mult - tensor_in_size;
-    in_cursor %= in_ratio;
-    // std::cout << "In cursor: " << in_cursor << std::endl;
-
-    cat_tensor_in = cat_tensor_in.permute({1, 0, 2});
-    // std::cout << cat_tensor_in.size(0) << ";" << cat_tensor_in.size(1) << ";" << cat_tensor_in.size(2) << std::endl;
-    // for (int i = 0; i < cat_tensor_in.size(1); i++ ) 
-      // std::cout << cat_tensor_in[0][i][0] << ";";
-    // std::cout << std::endl;
-  } catch (const std::exception &e) {
-    std::cout << e.what() << std::endl;
-    return;
-  }
 
   // SEND TENSOR TO DEVICE
   std::unique_lock<std::mutex> model_lock(m_model_mutex);
   cat_tensor_in = cat_tensor_in.to(m_device);
   std::vector<torch::jit::IValue> inputs = {cat_tensor_in};
 
+  // std::cout << "In tensor shape: " << cat_tensor_in.sizes() << std::endl;
+
   // PROCESS TENSOR
   at::Tensor tensor_out;
   try {
     tensor_out = m_model.get_method(method)(inputs).toTensor();
     // std::cout << "Out tensor shape: " << tensor_out.sizes() << std::endl;
+    // TODO: don't repeat. Reshape?
     tensor_out = tensor_out.repeat_interleave(out_ratio).reshape(
         {n_batches, out_dim, -1});
   } catch (const std::exception &e) {
@@ -109,7 +69,7 @@ void Backend::perform(std::vector<float *> in_buffer,
   model_lock.unlock();
 
   int out_batches(tensor_out.size(0)), out_channels(tensor_out.size(1)),
-      out_n_vec(tensor_out.size(2));
+      n_out(tensor_out.size(2));
 
   // for (int b(0); b < out_batches; b++) {
   //   for (int c(0); c < out_channels; c++) {
@@ -124,52 +84,26 @@ void Backend::perform(std::vector<float *> in_buffer,
     return;
   }
 
-  // if (out_n_vec != n_vec) {
-  //   std::cout << "model output size is not consistent, expected " << n_vec
-  //             << " samples, got " << out_n_vec << "!\n";
+  // if (n_out != n_in) {
+  //   std::cout << "model output size is not consistent, expected " << n_in
+  //             << " samples, got " << n_out << "!\n";
   //   return;
   // }
 
-  // std::cout << "Tensor out size: " << out_n_vec << ", output vector size: "
-  //   << n_vec << std::endl;
+  // std::cout << "Tensor out size: " << n_out << ", output vector size: "
+  //   << n_in << std::endl;
 
   tensor_out = tensor_out.to(CPU);
   tensor_out = tensor_out.reshape({out_batches * out_channels, -1});
 
-  // split tensor into current and future buffer parts
-  // copy future part to new tensor
-  auto tensor_future = tensor_out.index({
-    "...", TI::Slice(n_vec - out_cursor, TI::None)
-  });
-  tensor_out = tensor_out.index({
-    "...", TI::Slice(0, n_vec - out_cursor)
-  });
-  // std::cout << "Reshaped out tensor shape: " << tensor_out.sizes() 
-  //   << ", future tensor shape: " << tensor_future.sizes() << std::endl;
-
-  // Copy data from future buffer into output buffer
-  for (int i(0); i < out_buffer.size(); i++)
-    memcpy(out_buffer[i], future_buffer[i].get(), out_cursor * sizeof(float));
-
-  // Fill rest of output buffer with tensor values
+  // Fill output buffer with tensor values
   auto out_ptr = tensor_out.contiguous().data_ptr<float>();
   for (int i(0); i < out_buffer.size(); i++)
     memcpy(
-      out_buffer[i] + out_cursor, 
-      out_ptr + i * (n_vec - out_cursor), 
-      (n_vec - out_cursor) * sizeof(float)
+      out_buffer[i], 
+      out_ptr + i * n_out, 
+      n_out * sizeof(float)
     );
-
-  // Copy remaining tensor values to future buffer and set out cursor
-  auto fut_ptr = tensor_future.contiguous().data_ptr<float>();
-  out_cursor += out_n_vec - n_vec;
-  for (int i(0); i < out_buffer.size(); i++)
-    memcpy(
-      future_buffer[i].get(), 
-      fut_ptr + i * out_cursor, 
-      out_cursor * sizeof(float)
-    );
-  // std::cout << "Out cursor: " << out_cursor << std::endl;
 }
 
 // Load compiled-in binary data
