@@ -195,19 +195,29 @@ private:
         // time this so that one data point per model window is sampled
         // NOTE: if this drifts, we could have a buffer of polling times produced by the audio callback
         const auto pollingInterval = std::chrono::duration<double>(sizeModelWindow / sampleRate);
+        // weird way of getting types to match
         auto nextTime = std::chrono::steady_clock::now() + pollingInterval;
+        nextTime -= pollingInterval;
 
         while (!shouldStop)
         {
-            // send button to mute logic
-            processMuteButton(movementIn.getLeftJoyConButtons().zl);
+            // TODO: use some waiting mechanism to wait for mute button
+            while (muteOutput)
+            {
+                std::this_thread::sleep_for(std::chrono::milliseconds(1));
+                processMuteButton(movementIn.getLeftJoyConButtons().zl);
+            }
+            nextTime = std::chrono::steady_clock::now();
 
-            // handle muting
-            if (!muteOutput)
+            while (!muteOutput)
+            {
                 sampleData();
 
-            std::this_thread::sleep_until(nextTime);
-            nextTime += pollingInterval;
+                while (nextTime <= std::chrono::steady_clock::now())
+                    nextTime += pollingInterval;
+                std::this_thread::sleep_until(nextTime);
+                processMuteButton(movementIn.getLeftJoyConButtons().zl);
+            }
         }
     }
 };
