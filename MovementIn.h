@@ -31,7 +31,8 @@ public:
     ButtonsState getLeftJoyConButtons();
     ButtonsState getRightJoyConButtons();
 
-    bool waitForMuteButton();
+    bool outputMuted();
+    bool waitForUnmute();
 
 private:
     void connectJoyCon();
@@ -45,6 +46,7 @@ private:
 
     void pollForJoyCons();  // Handle JoyCon connection
     void pollForMovementData();  // Handle real-time JoyCon data polling
+    void processMuteButton(bool buttonDepressed);
 
     struct AxisCalibration {
         const float coeff;
@@ -90,6 +92,9 @@ private:
     ButtonsState leftJoyConButtons = {};
     ButtonsState rightJoyConButtons = {};
     std::mutex dataMutex;
+
+    bool muteOutput = true;
+    std::mutex muteMutex;
 
     std::atomic<bool> shouldStop{ false };
     std::condition_variable signpost;

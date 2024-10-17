@@ -121,8 +121,6 @@ public:
         }
     }
 
-    bool muteOutput = true;
-
 private:
     std::thread bufferThread;
     std::atomic<bool> shouldStop{false};
@@ -136,27 +134,6 @@ private:
     GaussianNoise noise{0.0f, 0.3f};
 
     std::unique_ptr<circular_buffer<float>[]> sensorDataBuffer;
-
-    void processMuteButton(bool buttonDepressed)
-    {
-        auto logger = Logger::getLogger();
-        static auto spid = Logger::createSignpost();
-
-        static bool buttonPressed = false;
-        if (!buttonPressed)
-        {
-            if (buttonDepressed)
-            {
-                muteOutput = !muteOutput;
-                os_signpost_event_emit(logger, spid, "Mute toggled", "%s", muteOutput ? "Muted" : "Unmuted");
-                buttonPressed = true;
-            }
-        }
-        else
-        {
-            buttonPressed = buttonDepressed;
-        }
-    }
 
     inline void sampleData()
     {
@@ -208,34 +185,26 @@ private:
         while (!shouldStop)
         {
             os_signpost_interval_begin(logger, spid, "Wait for unmute", "");
-            if (muteOutput)
+            if (movementIn.outputMuted())
             {
                 // use some waiting mechanism to wait for mute button
-                shouldStop = movementIn.waitForMuteButton();
-                muteOutput = false;
+                shouldStop = movementIn.waitForUnmute();
             }
             os_signpost_interval_end(logger, spid, "Wait for unmute", "");
 
             if (shouldStop)
                 break;
 
-            // while (muteOutput)
-            // {
-            //     std::this_thread::sleep_for(std::chrono::milliseconds(1));
-            //     processMuteButton(movementIn.getLeftJoyConButtons().zl);
-            // }
-
             nextTime = std::chrono::steady_clock::now();
 
             os_signpost_interval_begin(logger, spid, "Sample data", "");
-            while (!muteOutput)
+            while (!movementIn.outputMuted())
             {
                 sampleData();
 
                 while (nextTime <= std::chrono::steady_clock::now())
                     nextTime += pollingInterval;
                 std::this_thread::sleep_until(nextTime);
-                processMuteButton(movementIn.getLeftJoyConButtons().zl);
             }
             os_signpost_interval_end(logger, spid, "Sample data", "");
         }
