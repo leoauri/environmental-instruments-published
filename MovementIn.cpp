@@ -20,6 +20,7 @@ void MovementIn::startPolling() {
 
 void MovementIn::stopPolling() {
     shouldStop = true;
+    signpost.notify_one();
     if (connectionThread.joinable())
         connectionThread.join();
     if (dataPollingThread.joinable())
@@ -85,6 +86,7 @@ void MovementIn::pollForMovementData() {
             catch (const std::exception& e) {
                 leftJoyCon.reset();
             }
+            signpost.notify_one();
         } 
         if (rightJoyCon) {
             try {
@@ -98,6 +100,7 @@ void MovementIn::pollForMovementData() {
             catch (const std::exception& e) {
                 rightJoyCon.reset();
             }
+            signpost.notify_one();
         }
 
         // wait until next polling time
@@ -148,4 +151,16 @@ ButtonsState MovementIn::getRightJoyConButtons()
 {
     std::lock_guard<std::mutex> lock(dataMutex);
     return rightJoyConButtons;
+}
+
+// Wait until the predicate, which should test for JoyCon state
+// returns true if object is being destroyed
+bool MovementIn::waitForMuteButton()
+{
+    std::unique_lock<std::mutex> lock(dataMutex);
+    if (leftJoyConButtons.zl) return shouldStop;
+    signpost.wait(lock, [&]{
+        return leftJoyConButtons.zl || shouldStop;
+    });
+    return shouldStop;
 }

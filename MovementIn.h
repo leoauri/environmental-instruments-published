@@ -31,6 +31,8 @@ public:
     ButtonsState getLeftJoyConButtons();
     ButtonsState getRightJoyConButtons();
 
+    bool waitForMuteButton();
+
 private:
     void connectJoyCon();
     std::unique_ptr<JoyCon> leftJoyCon;
@@ -90,4 +92,5 @@ private:
     std::mutex dataMutex;
 
     std::atomic<bool> shouldStop{ false };
+    std::condition_variable signpost;
 };

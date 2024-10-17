@@ -29,9 +29,7 @@ public:
     }
 
     // For signalling the backend of data availability
-    // std::mutex dataMutex;
     std::condition_variable dataAvailable;
-    // std::atomic<bool> dataAvailableFlag{false};
 
     std::mutex bufferLock;
 
@@ -209,14 +207,24 @@ private:
 
         while (!shouldStop)
         {
-            // TODO: use some waiting mechanism to wait for mute button
             os_signpost_interval_begin(logger, spid, "Wait for unmute", "");
-            while (muteOutput)
+            if (muteOutput)
             {
-                std::this_thread::sleep_for(std::chrono::milliseconds(1));
-                processMuteButton(movementIn.getLeftJoyConButtons().zl);
+                // use some waiting mechanism to wait for mute button
+                shouldStop = movementIn.waitForMuteButton();
+                muteOutput = false;
             }
             os_signpost_interval_end(logger, spid, "Wait for unmute", "");
+
+            if (shouldStop)
+                break;
+
+            // while (muteOutput)
+            // {
+            //     std::this_thread::sleep_for(std::chrono::milliseconds(1));
+            //     processMuteButton(movementIn.getLeftJoyConButtons().zl);
+            // }
+
             nextTime = std::chrono::steady_clock::now();
 
             os_signpost_interval_begin(logger, spid, "Sample data", "");
