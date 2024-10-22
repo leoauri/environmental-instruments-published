@@ -2,6 +2,7 @@
 #include "PluginEditor.h"
 #include "MovementIn.h"
 #include "SensorToAudio.cpp"
+#include "Logger.h"
 
 //==============================================================================
 EnvironmentalInstrumentsAudioProcessor::EnvironmentalInstrumentsAudioProcessor()
@@ -214,6 +215,9 @@ void EnvironmentalInstrumentsAudioProcessor::releaseResources()
 // run backend loop
 void EnvironmentalInstrumentsAudioProcessor::runBackend()
 {
+    auto logger = Logger::getLogger();
+    static auto spid = Logger::createSignpost();
+
     int samplesRead;
     while (!shouldStopBackend)
     {
@@ -234,7 +238,9 @@ void EnvironmentalInstrumentsAudioProcessor::runBackend()
             // transfer data to model input buffer, release lock
             sensorToAudio->flushBuffer(modelInput, samplesRead);
         }
+        os_signpost_interval_begin(logger, spid, "Process backend", "%d samples to process", samplesRead);
         backend->perform(modelInputPts, modelOutputPts, samplesRead, "decode", 1);
+        os_signpost_interval_end(logger, spid, "Process backend", "");
 
         // transfer from model out buffer to out circular buffer
         // needs to be thread-safe
@@ -250,6 +256,9 @@ void EnvironmentalInstrumentsAudioProcessor::processBlock (juce::AudioBuffer<flo
     juce::ignoreUnused (midiMessages);
     juce::ScopedNoDenormals noDenormals;
 
+    auto logger = Logger::getLogger();
+    static auto spid = Logger::createSignpost();
+
     if (!backend->is_loaded())
     {
         outBuffer.clear();
@@ -263,7 +272,10 @@ void EnvironmentalInstrumentsAudioProcessor::processBlock (juce::AudioBuffer<flo
         if (!runAudio)
         {
             if (mobAvailable >= audioBufferNumSamples)
+            {
                 runAudio = true;
+                os_signpost_event_emit(logger, spid, "Audio playback started", "");
+            }
         }
         if (runAudio)
         {
@@ -279,7 +291,10 @@ void EnvironmentalInstrumentsAudioProcessor::processBlock (juce::AudioBuffer<flo
             }
             // if buffer runs out, sensorToAudio has stopped supplying, so wait again
             if (mobAvailable < audioBufferNumSamples)
+            {
                 runAudio = false;
+                os_signpost_event_emit(logger, spid, "Buffer underrun, audio playback stopped", "");
+            }
         }
     }
 }
