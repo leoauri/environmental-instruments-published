@@ -125,6 +125,9 @@ bool EnvironmentalInstrumentsAudioProcessor::isBusesLayoutSupported (const Buses
 //==============================================================================
 void EnvironmentalInstrumentsAudioProcessor::prepareToPlay (double sampleRate, int samplesPerBlock)
 {
+    auto logger = Logger::getLogger();
+    static auto spid = Logger::createSignpost();
+
     // pre-playback initialisation
     audioBufferNumSamples = samplesPerBlock;
 
@@ -190,6 +193,14 @@ void EnvironmentalInstrumentsAudioProcessor::prepareToPlay (double sampleRate, i
     // prepare to fill circular buffer with sensor data
     sensorToAudio->prepareToPlay(sampleRate, sizeModelWindow, audioBufferNumSamples);
     runAudio = false;
+
+    // flush some water through the model to clear the pipes
+    for (int i(0); i < 3; i++)
+    {
+        os_signpost_interval_begin(logger, spid, "Model warmup run", "");
+        backend->perform(modelInputPts, modelOutputPts, 1, "decode", 1);
+        os_signpost_interval_end(logger, spid, "Model warmup run", "");
+    }
 
     shouldStopBackend = false;
     backendThread = std::make_unique<std::thread>(

@@ -4,6 +4,9 @@
 
 #include <mutex>
 #include <string>
+
+// TODO: try other backends to see if they can process faster
+// libtorch: Min Duration 4.41 ms Avg Duration 9.07 ms Std Dev Duration 2.69 ms Max Duration 18.86 ms
 #include <torch/script.h>
 #include <torch/torch.h>
 #include <vector>
