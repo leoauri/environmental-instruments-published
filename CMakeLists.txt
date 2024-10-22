@@ -73,6 +73,7 @@ target_sources(EnvironmentalInstruments
         circular_buffer.h
         Types.h
         GaussianNoise.cpp
+        Logger.h
 )
 
 target_compile_definitions(EnvironmentalInstruments
@@ -261,9 +262,9 @@ endmacro()
 get_all_targets(all_targets)
 message("All targets: ${all_targets}")
 
-get_target_property(install_rpath_use_link_path EnvironmentalInstruments_Standalone INSTALL_RPATH_USE_LINK_PATH)
-get_target_property(target_rpath EnvironmentalInstruments_Standalone INSTALL_RPATH)
-get_target_property(target_build_rpath EnvironmentalInstruments_Standalone BUILD_WITH_INSTALL_RPATH)
-message(STATUS "INSTALL_RPATH of EnvironmentalInstruments_Standalone: ${target_rpath}")
-message(STATUS "BUILD_WITH_INSTALL_RPATH of EnvironmentalInstruments_Standalone: ${target_build_rpath}")
-message(STATUS "INSTALL_RPATH_USE_LINK_PATH of EnvironmentalInstruments_Standalone: ${INSTALL_RPATH_USE_LINK_PATH}")
+# get_target_property(install_rpath_use_link_path EnvironmentalInstruments_Standalone INSTALL_RPATH_USE_LINK_PATH)
+# get_target_property(target_rpath EnvironmentalInstruments_Standalone INSTALL_RPATH)
+# get_target_property(target_build_rpath EnvironmentalInstruments_Standalone BUILD_WITH_INSTALL_RPATH)
+# message(STATUS "INSTALL_RPATH of EnvironmentalInstruments_Standalone: ${target_rpath}")
+# message(STATUS "BUILD_WITH_INSTALL_RPATH of EnvironmentalInstruments_Standalone: ${target_build_rpath}")
+# message(STATUS "INSTALL_RPATH_USE_LINK_PATH of EnvironmentalInstruments_Standalone: ${INSTALL_RPATH_USE_LINK_PATH}")

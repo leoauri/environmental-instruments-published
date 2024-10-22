@@ -12,6 +12,7 @@
 #include "MovementIn.h"
 #include "circular_buffer.h"
 #include "GaussianNoise.cpp"
+#include "Logger.h"
 
 class SensorToAudio
 {
@@ -192,6 +193,9 @@ private:
 
     void fillBuffer()
     {
+        auto logger = Logger::getLogger();
+        auto spid = Logger::createSignpost();
+
         // time this so that one data point per model window is sampled
         // NOTE: if this drifts, we could have a buffer of polling times produced by the audio callback
         const auto pollingInterval = std::chrono::duration<double>(sizeModelWindow / sampleRate);
@@ -204,8 +208,10 @@ private:
             // TODO: use some waiting mechanism to wait for mute button
             while (muteOutput)
             {
+                os_signpost_interval_begin(logger, spid, "My test interval", "Metadata: %s", "Foo");
                 std::this_thread::sleep_for(std::chrono::milliseconds(1));
                 processMuteButton(movementIn.getLeftJoyConButtons().zl);
+                os_signpost_interval_end(logger, spid, "My test interval", "Metadata: %s", "Bar");
             }
             nextTime = std::chrono::steady_clock::now();
 
