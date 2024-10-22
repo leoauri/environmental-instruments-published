@@ -141,12 +141,16 @@ private:
 
     void processMuteButton(bool buttonDepressed)
     {
+        auto logger = Logger::getLogger();
+        static auto spid = Logger::createSignpost();
+
         static bool buttonPressed = false;
         if (!buttonPressed)
         {
             if (buttonDepressed)
             {
                 muteOutput = !muteOutput;
+                os_signpost_event_emit(logger, spid, "Mute toggled", "%s", muteOutput ? "Muted" : "Unmuted");
                 buttonPressed = true;
             }
         }
@@ -206,15 +210,16 @@ private:
         while (!shouldStop)
         {
             // TODO: use some waiting mechanism to wait for mute button
+            os_signpost_interval_begin(logger, spid, "Wait for unmute", "");
             while (muteOutput)
             {
-                os_signpost_interval_begin(logger, spid, "My test interval", "Metadata: %s", "Foo");
                 std::this_thread::sleep_for(std::chrono::milliseconds(1));
                 processMuteButton(movementIn.getLeftJoyConButtons().zl);
-                os_signpost_interval_end(logger, spid, "My test interval", "Metadata: %s", "Bar");
             }
+            os_signpost_interval_end(logger, spid, "Wait for unmute", "");
             nextTime = std::chrono::steady_clock::now();
 
+            os_signpost_interval_begin(logger, spid, "Sample data", "");
             while (!muteOutput)
             {
                 sampleData();
@@ -224,6 +229,7 @@ private:
                 std::this_thread::sleep_until(nextTime);
                 processMuteButton(movementIn.getLeftJoyConButtons().zl);
             }
+            os_signpost_interval_end(logger, spid, "Sample data", "");
         }
     }
 };
