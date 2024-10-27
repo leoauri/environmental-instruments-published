@@ -87,7 +87,7 @@ private:
     int modelOutputChannels;
     bool runAudio;
 
-    size_t mobAvailable;
+    int mobAvailable;
     std::mutex mobLock;
     std::unique_ptr<circular_buffer<float>[]> modelOutputBuffer;
 

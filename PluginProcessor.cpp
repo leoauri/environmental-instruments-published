@@ -153,6 +153,7 @@ void EnvironmentalInstrumentsAudioProcessor::prepareToPlay (double sampleRate, i
     auto modelParams = backend->get_method_params("decode");
     // Get from model params
     sizeModelWindow = modelParams[1];
+    assert(sizeModelWindow > 0);
     modelOutputChannels = modelParams[2];
     backend->prepare(modelOutputChannels, "decode");
 
@@ -169,14 +170,14 @@ void EnvironmentalInstrumentsAudioProcessor::prepareToPlay (double sampleRate, i
     modelOutput.clear();
 
     // initialize model out buffer
-    modelOutputBuffer = std::make_unique<circular_buffer<float>[]>(modelOutputChannels);
+    modelOutputBuffer = std::make_unique<circular_buffer<float>[]>(static_cast<size_t>(modelOutputChannels));
     for (int c(0); c < modelOutputChannels; c++)
         // make sure buffer is big enough to store model window and audio buffer plus some (to allow for audio callback jitter)
-        modelOutputBuffer[c].initialize(bs * sizeModelWindow * 2);
+        modelOutputBuffer[static_cast<size_t>(c)].initialize(static_cast<size_t>(bs * sizeModelWindow * 2));
 
     // Pre-allocate pointer vectors with number of channels
-    modelInputPts.reserve(modelInputDim);
-    modelOutputPts.reserve(modelOutputChannels);
+    modelInputPts.reserve(static_cast<size_t>(modelInputDim));
+    modelOutputPts.reserve(static_cast<size_t>(modelOutputChannels));
     modelInputPts.clear();
     modelOutputPts.clear();
 
@@ -257,7 +258,7 @@ void EnvironmentalInstrumentsAudioProcessor::runBackend()
         // needs to be thread-safe
         std::lock_guard<std::mutex> lock(mobLock);
         for (int c(0); c < modelOutputChannels; c++)
-            modelOutputBuffer[c].put(modelOutput.getReadPointer(c), samplesRead * sizeModelWindow);
+            modelOutputBuffer[static_cast<size_t>(c)].put(modelOutput.getReadPointer(c), samplesRead * sizeModelWindow);
     }
 }
 
@@ -278,7 +279,7 @@ void EnvironmentalInstrumentsAudioProcessor::processBlock (juce::AudioBuffer<flo
 
     {
         std::lock_guard<std::mutex> lock(mobLock);
-        mobAvailable = modelOutputBuffer[0].size();
+        mobAvailable = static_cast<int>(modelOutputBuffer[0].size());
         // wait until circular buffer can fill audio buffer to start consuming
         if (!runAudio)
         {
@@ -298,7 +299,7 @@ void EnvironmentalInstrumentsAudioProcessor::processBlock (juce::AudioBuffer<flo
                     // copy last channel supplied by model into all remaining channels
                     outBuffer.copyFrom(c, 0, outBuffer, c - 1, 0, audioBufferNumSamples);
                 else
-                    modelOutputBuffer[c].get(outBuffer.getWritePointer(c), audioBufferNumSamples);
+                    modelOutputBuffer[static_cast<size_t>(c)].get(outBuffer.getWritePointer(c), audioBufferNumSamples);
             }
             // if buffer runs out, sensorToAudio has stopped supplying, so wait again
             if (mobAvailable < audioBufferNumSamples)

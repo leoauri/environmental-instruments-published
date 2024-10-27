@@ -6,6 +6,7 @@
 #include <condition_variable>
 #include <mutex>
 #include <atomic>
+#include <cassert>
 
 #include <juce_audio_basics/juce_audio_basics.h>
 
@@ -61,7 +62,9 @@ public:
             {
                 // initialize to length of ceiling(audioBufferNumSamples/sizeModelWindow)
                 // integer arithmetic: (numerator + denominator - 1) / denominator
-                sensorDataBuffer[c].initialize((audioBufferNumSamples + sizeModelWindow - 1) / sizeModelWindow);
+                int bufferSize = (audioBufferNumSamples + sizeModelWindow - 1) / sizeModelWindow;
+                assert(bufferSize > 0);
+                sensorDataBuffer[c].initialize(static_cast<size_t>(bufferSize));
                 sensorDataBuffer[c].freezing = true;
             }
     }
@@ -71,10 +74,10 @@ public:
     {
         // no lock, needs external locking to be safe
         // std::lock_guard<std::mutex> lock(bufferLock);
-        samplesRead = sensorDataBuffer[0].size();
+        samplesRead = static_cast<int>(sensorDataBuffer[0].size());
         for (size_t c(0); c < channels; c++)
         {
-            float* cPtr = audioBuffer.getWritePointer(c);
+            float* cPtr = audioBuffer.getWritePointer(static_cast<int>(c));
             sensorDataBuffer[c].get(cPtr, samplesRead);
         }
     }
@@ -96,7 +99,7 @@ public:
         std::lock_guard<std::mutex> lock(bufferLock);
         for (size_t c(0); c < channels; c++)
         {
-            float* cPtr = audioBuffer.getWritePointer(c);
+            float* cPtr = audioBuffer.getWritePointer(static_cast<int>(c));
             sensorDataBuffer[c].get(cPtr, numSamples);
         }
     }
