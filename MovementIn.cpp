@@ -38,20 +38,26 @@ void MovementIn::pollForJoyCons() {
 
 void MovementIn::connectJoyCon() {
     // Attempt to connect the left JoyCon if it's not already connected
-    if (!leftJoyCon) {
-        try {
-            leftJoyCon = std::make_unique<JoyCon>(connect::getLeftJoyCon());
-        } catch (const std::exception& e) {
-            leftJoyCon.reset();
+    {
+        std::lock_guard<std::mutex> lock(leftJoyConLock);
+        if (!leftJoyCon) {
+            try {
+                leftJoyCon = std::make_unique<JoyCon>(connect::getLeftJoyCon());
+            } catch (const std::exception& e) {
+                leftJoyCon.reset();
+            }
         }
     }
 
     // Attempt to connect the right JoyCon if it's not already connected
-    if (!rightJoyCon) {
-        try {
-            rightJoyCon = std::make_unique<JoyCon>(connect::getRightJoyCon());
-        } catch (const std::exception& e) {
-            rightJoyCon.reset();
+    {
+        std::lock_guard<std::mutex> lock(rightJoyConLock);
+        if (!rightJoyCon) {
+            try {
+                rightJoyCon = std::make_unique<JoyCon>(connect::getRightJoyCon());
+            } catch (const std::exception& e) {
+                rightJoyCon.reset();
+            }
         }
     }
 
@@ -68,38 +74,44 @@ void MovementIn::pollForMovementData() {
     auto nextTime = std::chrono::steady_clock::now();
 
     while (!shouldStop) {
-        if (leftJoyCon) {
-            try {
-                // Tell JoyCon to poll
-                leftJoyCon->poll();
-                // Lock and update data
-                std::lock_guard<std::mutex> lock(dataMutex);
-                leftJoyConData = leftJoyCon->getRawSensorData();
-                leftJoyConButtons = leftJoyCon->getButtonsState();
+        {
+            std::lock_guard<std::mutex> lock(leftJoyConLock);
+            if (leftJoyCon) {
+                try {
+                    // Tell JoyCon to poll
+                    leftJoyCon->poll();
+                    // Lock and update data
+                    std::lock_guard<std::mutex> dataLock(dataMutex);
+                    leftJoyConData = leftJoyCon->getRawSensorData();
+                    leftJoyConButtons = leftJoyCon->getButtonsState();
 
-                // signpost mute button presses
-                static bool mutePressed = false;
-                if (!mutePressed && leftJoyConButtons.zl)
-                    os_signpost_event_emit(logger, spid, "Mute button depressed", "");
-                mutePressed = leftJoyConButtons.zl;
+                    // signpost mute button presses
+                    static bool mutePressed = false;
+                    if (!mutePressed && leftJoyConButtons.zl)
+                        os_signpost_event_emit(logger, spid, "Mute button depressed", "");
+                    mutePressed = leftJoyConButtons.zl;
 
-                processMuteButton(leftJoyConButtons.zl);
-            }
-            catch (const std::exception& e) {
-                leftJoyCon.reset();
-            }
-        } 
-        if (rightJoyCon) {
-            try {
-                // Tell JoyCon to poll
-                rightJoyCon->poll();
-                // Lock and update data
-                std::lock_guard<std::mutex> lock(dataMutex);
-                rightJoyConData = rightJoyCon->getRawSensorData();
-                rightJoyConButtons = rightJoyCon->getButtonsState();
-            }
-            catch (const std::exception& e) {
-                rightJoyCon.reset();
+                    processMuteButton(leftJoyConButtons.zl);
+                }
+                catch (const std::exception& e) {
+                    leftJoyCon.reset();
+                }
+            } 
+        }
+        {
+            std::lock_guard<std::mutex> lock(rightJoyConLock);
+            if (rightJoyCon) {
+                try {
+                    // Tell JoyCon to poll
+                    rightJoyCon->poll();
+                    // Lock and update data
+                    std::lock_guard<std::mutex> dataLock(dataMutex);
+                    rightJoyConData = rightJoyCon->getRawSensorData();
+                    rightJoyConButtons = rightJoyCon->getButtonsState();
+                }
+                catch (const std::exception& e) {
+                    rightJoyCon.reset();
+                }
             }
         }
 

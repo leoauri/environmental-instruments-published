@@ -338,9 +338,26 @@ void EnvironmentalInstrumentsAudioProcessor::setStateInformation (const void* da
     juce::ignoreUnused (data, sizeInBytes);
 }
 
+EnvironmentalInstrumentsAudioProcessor::UIState EnvironmentalInstrumentsAudioProcessor::getLockUiState()
+{
+    std::unique_lock<std::mutex> tempLock(uiStateMutex);  // Lock the mutex
+    uiStateLock = std::move(tempLock);  // Transfer ownership of the lock to the class member
+
+    return uiState;
+}
+
+EnvironmentalInstrumentsAudioProcessor::UIState EnvironmentalInstrumentsAudioProcessor::getUiState()
+{
+    std::lock_guard<std::mutex> lock(uiStateMutex);
+    return uiState;
+}
+
 void EnvironmentalInstrumentsAudioProcessor::setEditor(EnvironmentalInstrumentsAudioProcessorEditor *editor)
 {
     pluginEditor = editor;
+    if (uiStateLock.owns_lock()) {  // Check if it's currently locked
+        uiStateLock.unlock();  // Unlock the mutex
+    }
 }
 
 void EnvironmentalInstrumentsAudioProcessor::destroyEditor()
@@ -350,7 +367,8 @@ void EnvironmentalInstrumentsAudioProcessor::destroyEditor()
 
 void EnvironmentalInstrumentsAudioProcessor::logMessage(const juce::String &message)
 {
-    juce::ScopedLock lock(logLock);
+    juce::ScopedLock loglock(logLock);
+    std::lock_guard<std::mutex> uilock(uiStateMutex);
     // append message to UI log text
     uiState.logText += message + "\n";
     // log to editor if exists
@@ -359,6 +377,7 @@ void EnvironmentalInstrumentsAudioProcessor::logMessage(const juce::String &mess
 
 void EnvironmentalInstrumentsAudioProcessor::updateJoyConConnectionStatus(const bool leftJC, const bool rightJC)
 {
+    std::lock_guard<std::mutex> lock(uiStateMutex);
     uiState.lConnected = leftJC;
     uiState.rConnected = rightJC;
     if (pluginEditor) pluginEditor->showJCConnectionStatus();

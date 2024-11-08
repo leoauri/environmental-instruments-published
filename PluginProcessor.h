@@ -70,10 +70,15 @@ public:
         bool rConnected = false;
         juce::String logText;
     };
-    UIState uiState;
+    UIState getLockUiState();
+    UIState getUiState();
 
 private:
     EnvironmentalInstrumentsAudioProcessorEditor* pluginEditor = nullptr;
+
+    std::mutex uiStateMutex;
+    std::unique_lock<std::mutex> uiStateLock{uiStateMutex, std::defer_lock};  // Initialize in unlocked state
+    UIState uiState;
 
     juce::CriticalSection logLock;
 

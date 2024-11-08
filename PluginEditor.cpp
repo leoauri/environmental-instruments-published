@@ -18,8 +18,10 @@ EnvironmentalInstrumentsAudioProcessorEditor::EnvironmentalInstrumentsAudioProce
     logDisplay.setScrollbarsShown(true);    // Show scrollbars if needed
     logDisplay.setCaretVisible(false);      // Hide the caret since it's read-only
     logDisplay.setPopupMenuEnabled(false);  // Disable the context menu
+
+    EnvironmentalInstrumentsAudioProcessor::UIState uiState = processorRef.getLockUiState();
     // Set log display text
-    logDisplay.setText(processorRef.uiState.logText);
+    logDisplay.setText(uiState.logText);
     addAndMakeVisible(logDisplay);  // Add the TextEditor to the component hierarchy
 
     leftJCIndicator.setText("L", juce::dontSendNotification);
@@ -31,11 +33,11 @@ EnvironmentalInstrumentsAudioProcessorEditor::EnvironmentalInstrumentsAudioProce
     // Set L and R connection indicators' colours
     leftJCIndicator.setColour(
         juce::Label::backgroundColourId, 
-        processorRef.uiState.lConnected ? juce::Colours::green : juce::Colours::red
+        uiState.lConnected ? juce::Colours::green : juce::Colours::red
     );
     rightJCIndicator.setColour(
         juce::Label::backgroundColourId, 
-        processorRef.uiState.rConnected ? juce::Colours::green : juce::Colours::red
+        uiState.rConnected ? juce::Colours::green : juce::Colours::red
     );
 
     addAndMakeVisible(leftJCIndicator);
@@ -46,7 +48,7 @@ EnvironmentalInstrumentsAudioProcessorEditor::EnvironmentalInstrumentsAudioProce
 
     setSize (400, 300);
 
-    // Tell the Processor that I exist
+    // Tell the Processor that I exist and release lock
     processorRef.setEditor(this);
 }
 
@@ -64,14 +66,15 @@ void EnvironmentalInstrumentsAudioProcessorEditor::showJCConnectionStatus()
         if (safeThis != nullptr)  // Check if the editor still exists
         {
             auto& e = *safeThis;
+            EnvironmentalInstrumentsAudioProcessor::UIState uiState = e.processorRef.getUiState();
             // Set L and R connection indicators' colours
             e.leftJCIndicator.setColour(
                 juce::Label::backgroundColourId, 
-                e.processorRef.uiState.lConnected ? juce::Colours::green : juce::Colours::red
+                uiState.lConnected ? juce::Colours::green : juce::Colours::red
             );
             e.rightJCIndicator.setColour(
                 juce::Label::backgroundColourId, 
-                e.processorRef.uiState.rConnected ? juce::Colours::green : juce::Colours::red
+                uiState.rConnected ? juce::Colours::green : juce::Colours::red
             );
             e.leftJCIndicator.repaint();
             e.rightJCIndicator.repaint();

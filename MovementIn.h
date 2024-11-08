@@ -37,7 +37,9 @@ public:
 private:
     void connectJoyCon();
     std::unique_ptr<JoyCon> leftJoyCon;
+    std::mutex leftJoyConLock;
     std::unique_ptr<JoyCon> rightJoyCon;
+    std::mutex rightJoyConLock;
 
     EnvironmentalInstrumentsAudioProcessor& processorRef;
 
