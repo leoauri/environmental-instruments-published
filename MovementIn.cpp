@@ -19,12 +19,16 @@ void MovementIn::startPolling() {
 }
 
 void MovementIn::stopPolling() {
+    auto logger = Logger::getLogger();
+    static auto spid = Logger::createSignpost();
+    os_signpost_interval_begin(logger, spid, "MovementIn stop polling", "");
     shouldStop = true;
     signpost.notify_one();
     if (connectionThread.joinable())
         connectionThread.join();
     if (dataPollingThread.joinable())
         dataPollingThread.join();
+    os_signpost_interval_end(logger, spid, "MovementIn stop polling", "");
 }
 
 void MovementIn::pollForJoyCons() {

@@ -98,7 +98,7 @@ private:
 
     std::unique_ptr<std::thread> backendThread;
     void runBackend();
-    bool shouldStopBackend;
+    std::atomic<bool> shouldStopBackend;
 
     //==============================================================================
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (EnvironmentalInstrumentsAudioProcessor)

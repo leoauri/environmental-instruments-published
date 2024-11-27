@@ -35,8 +35,6 @@ EnvironmentalInstrumentsAudioProcessor::EnvironmentalInstrumentsAudioProcessor()
     setenv("OMP_WAIT_POLICY", "PASSIVE", 1);
     backend = std::make_unique<Backend>();
     logMessage("backend initialized...");
-
-    movementIn->startPolling();
 }
 
 EnvironmentalInstrumentsAudioProcessor::~EnvironmentalInstrumentsAudioProcessor()
@@ -128,6 +126,8 @@ void EnvironmentalInstrumentsAudioProcessor::prepareToPlay (double sampleRate, i
     auto logger = Logger::getLogger();
     static auto spid = Logger::createSignpost();
 
+    movementIn->startPolling();
+
     // pre-playback initialisation
     audioBufferNumSamples = samplesPerBlock;
 
@@ -214,14 +214,20 @@ void EnvironmentalInstrumentsAudioProcessor::prepareToPlay (double sampleRate, i
 
 void EnvironmentalInstrumentsAudioProcessor::releaseResources()
 {
+    auto logger = Logger::getLogger();
+    static auto spid = Logger::createSignpost();
+    os_signpost_interval_begin(logger, spid, "AudioProcessor release resources", "");
     shouldStopBackend = true;
+    sensorToAudio->stopPolling();
     if (backendThread && backendThread->joinable())
         {
+            os_signpost_interval_begin(logger, spid, "AudioProcessor join backend thread", "");
             backendThread->join();
+            os_signpost_interval_end(logger, spid, "AudioProcessor join backend thread", "");
             backendThread.reset();
         }
 
-    sensorToAudio->stopPolling();
+    os_signpost_interval_end(logger, spid, "AudioProcessor release resources", "");
 }
 
 // run backend loop
@@ -233,23 +239,11 @@ void EnvironmentalInstrumentsAudioProcessor::runBackend()
     int samplesRead;
     while (!shouldStopBackend)
     {
-        {
-            std::unique_lock<std::mutex> lock(sensorToAudio->bufferLock);
-            // if no data available, wait for signal
-            if (sensorToAudio->empty())
-                sensorToAudio->dataAvailable.wait(lock, [&] {
-                    return !sensorToAudio->empty() || shouldStopBackend;
-                });
-            // TODO: Make sure this can end in any order of destruction
-            if (shouldStopBackend) 
-            {
-                lock.unlock();
-                return;
-            }
+        sensorToAudio->waitFlushBuffer(modelInput, samplesRead, shouldStopBackend);
+        if (shouldStopBackend)
+            return;
 
-            // transfer data to model input buffer, release lock
-            sensorToAudio->flushBuffer(modelInput, samplesRead);
-        }
+        assert(samplesRead > 0);
         os_signpost_interval_begin(logger, spid, "Process backend", "%d samples to process", samplesRead);
         backend->perform(modelInputPts, modelOutputPts, samplesRead, "decode", 1);
         os_signpost_interval_end(logger, spid, "Process backend", "");

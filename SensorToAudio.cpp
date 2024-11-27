@@ -26,13 +26,9 @@ public:
         stopPolling();
         // In case the thread is sleeping, waiting for data, wake them up
         // TODO: make sure this can end in any order of execution
+        shouldStop = true;
         dataAvailable.notify_one();
     }
-
-    // For signalling the backend of data availability
-    std::condition_variable dataAvailable;
-
-    std::mutex bufferLock;
 
     void startPolling()
     {
@@ -45,9 +41,15 @@ public:
 
     void stopPolling()
     {
+        auto logger = Logger::getLogger();
+        static auto spid = Logger::createSignpost();
+        os_signpost_interval_begin(logger, spid, "SensorToAudio stop polling", "");
         shouldStop = true;
+        dataAvailable.notify_one();  // Exit waitFlushBuffer
+        movementIn.stopPolling();
         if (bufferThread.joinable())
             bufferThread.join();  // Ensure the thread is joined before exiting
+        os_signpost_interval_end(logger, spid, "SensorToAudio stop polling", "");
     }
 
     void prepareToPlay(double sr, int smw, int abns)
@@ -67,31 +69,6 @@ public:
                 sensorDataBuffer[c].initialize(static_cast<size_t>(bufferSize));
                 sensorDataBuffer[c].freezing = true;
             }
-    }
-
-    // TODO: encapsulate this, perhaps a public "sleep until data available" function
-    void flushBuffer(juce::AudioBuffer<float>& audioBuffer, int& samplesRead)
-    {
-        // no lock, needs external locking to be safe
-        // std::lock_guard<std::mutex> lock(bufferLock);
-        samplesRead = static_cast<int>(sensorDataBuffer[0].size());
-        for (size_t c(0); c < channels; c++)
-        {
-            float* cPtr = audioBuffer.getWritePointer(static_cast<int>(c));
-            sensorDataBuffer[c].get(cPtr, samplesRead);
-        }
-    }
-
-    // TODO: encapsulate this, perhaps a public "sleep until data available" function
-    bool empty()
-    {
-        if (sensorDataBuffer)
-        {
-            // no lock, needs external locking to be safe
-            // std::lock_guard<std::mutex> lock(bufferLock);
-            return sensorDataBuffer[0].empty();
-        }
-        return 0;
     }
 
     void readBuffer(juce::AudioBuffer<float>& audioBuffer, int numSamples)
@@ -124,9 +101,39 @@ public:
         }
     }
 
+    void waitFlushBuffer(juce::AudioBuffer<float>& audioBuffer, int& samplesRead, std::atomic<bool>& shouldStopBackend)
+    {
+        std::unique_lock<std::mutex> lock(bufferLock);
+        if (!sensorDataBuffer) // buffer hasn't been created yet, problem
+        {
+            samplesRead = 0;
+            return;
+        }
+        if (sensorDataBuffer[0].empty()) // wait for data to arrive
+        {
+            dataAvailable.wait(lock, [&] {
+                return !sensorDataBuffer[0].empty() || shouldStop;
+            });
+        }
+        if (shouldStop)
+        {
+            shouldStopBackend = true;
+            return;
+        }
+        samplesRead = static_cast<int>(sensorDataBuffer[0].size());
+        for (size_t c(0); c < channels; c++)
+        {
+            float* cPtr = audioBuffer.getWritePointer(static_cast<int>(c));
+            sensorDataBuffer[c].get(cPtr, samplesRead);
+        }
+    }
+
 private:
     std::thread bufferThread;
     std::atomic<bool> shouldStop{false};
+
+    // For signalling the backend of data availability
+    std::condition_variable dataAvailable;
 
     MovementIn& movementIn;
     double sampleRate;
@@ -137,6 +144,7 @@ private:
     GaussianNoise noise{0.0f, 0.3f};
 
     std::unique_ptr<circular_buffer<float>[]> sensorDataBuffer;
+    std::mutex bufferLock;
 
     inline void sampleData()
     {

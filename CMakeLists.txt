@@ -22,6 +22,10 @@ if(CMAKE_BUILD_TYPE STREQUAL "Debug")
     # mainly useful for debugging segmentation faults during compilation
     # set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -fsanitize=address")
     # set(CMAKE_LINKER_FLAGS "${CMAKE_LINKER_FLAGS} -fsanitize=address")
+
+    # ThreadSanitizer to detect deadlocks
+    # set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -fsanitize=thread -g")
+    # set(CMAKE_LINK_FLAGS "${CMAKE_LINK_FLAGS} -fsanitize=thread")
 endif()
 
 set(CMAKE_OSX_DEPLOYMENT_TARGET "11.0" CACHE STRING "Minimum macOS deployment version")
